@@ -30,7 +30,8 @@
     "examples/order/model.yaml",
     "examples/order/GLOSSARY.md",
     "examples/order/layout.yaml",
-    "docs/order.svg"
+    "docs/order.svg",
+    "docs/shop.svg"
   ],
   "scripts": {
     "test": "node --test",

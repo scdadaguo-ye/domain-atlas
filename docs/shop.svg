@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 354" font-family="PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-labelledby="shop-title shop-desc"><title id="shop-title">Shop domain model</title><desc id="shop-desc">Shop：Ordering，共 2 个类、1 条关系。</desc>
+<rect width="894" height="354" fill="#fff"/>
+<rect x="554" y="80" width="320" height="232" fill="none" stroke="#bbb"/>
+<text x="566" y="102" font-size="13" font-weight="bold" fill="#222">图例</text>
+<rect x="570" y="114" width="26" height="8" fill="none" stroke="#222"/><rect x="570" y="122" width="56" height="12" fill="none" stroke="#222"/>
+<text x="640" y="128" font-size="12" fill="#222">限界上下文</text>
+<rect x="570" y="144" width="56" height="18" rx="3" fill="none" stroke="#777" stroke-dasharray="6 4"/>
+<text x="640" y="156" font-size="12" fill="#222">聚合边界（单类聚合省略）</text>
+<rect x="570" y="172" width="56" height="18" fill="#e0a000" fill-opacity="0.35" stroke="#222"/>
+<text x="640" y="184" font-size="12" fill="#222">«aggregate root» 聚合根</text>
+<rect x="570" y="200" width="56" height="18" fill="#2a9d5c" fill-opacity="0.22" stroke="#222"/>
+<text x="640" y="212" font-size="12" fill="#222">«entity» 实体（有标识）</text>
+<rect x="570" y="228" width="56" height="18" fill="#777" fill-opacity="0.06" stroke="#222"/>
+<text x="640" y="240" font-size="12" fill="#222">«enumeration» 枚举（点字段看取值）</text>
+<polygon points="570,264 578,259 586,264 578,269" fill="#222" stroke="#222"/><line x1="586" y1="264" x2="626" y2="264" stroke="#222"/>
+<text x="640" y="268" font-size="12" fill="#222">组合：部分随整体生灭</text>
+<path d="M570,284H618L626,292V302H570Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<text x="574" y="297" font-size="9" fill="#222">{…}</text>
+<text x="640" y="296" font-size="12" fill="#222">约束；/x 为派生属性</text>
+<text x="20" y="38" font-size="24" font-weight="bold" fill="#222">Shop domain model</text>
+<line x1="20" y1="52" x2="874" y2="52" stroke="#bbb"/>
+<rect x="36" y="120" width="472" height="198" rx="4" fill="none" stroke="#777" stroke-dasharray="6 4"/>
+<text x="44" y="135" font-size="11" fill="#777">聚合：Order</text>
+<rect x="20" y="80" width="73" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="20" y="104" width="504" height="230" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="30" y="97" font-size="13" font-weight="bold" fill="#222">Ordering</text>
+<polyline points="248,191 332,191" fill="none" stroke="#222"/>
+<polygon points="232,191 240,196 248,191 240,186" fill="#222" stroke="#222"/>
+<text x="326" y="185" font-size="11" text-anchor="end" fill="#222">1..*</text>
+<polyline points="142,252 142,276" fill="none" stroke="#777" stroke-dasharray="2 3"/>
+<path d="M52,276H222L232,286V306H52Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<path d="M222,276V286H232" fill="none" stroke="#e0a000"/>
+<text x="58" y="294" font-size="11.5" fill="#222">{Cannot change once Closed}</text>
+<rect x="52" y="148" width="180" height="40" fill="#e0a000" fill-opacity="0.35"/>
+<rect x="52" y="148" width="180" height="104" fill="none" stroke="#222"/>
+<line x1="52" y1="188" x2="232" y2="188" stroke="#222"/>
+<text x="142" y="163" font-size="11" text-anchor="middle" fill="#222">«aggregate root»</text>
+<text x="142" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">Order</text>
+<text x="60" y="204" font-size="12" fill="#222">number : String</text>
+<text x="60" y="222" font-size="12" fill="#222">status : Open | Paid | Closed</text>
+<text x="60" y="240" font-size="12" fill="#222">/total : Money</text>
+<rect x="332" y="148" width="160" height="40" fill="#2a9d5c" fill-opacity="0.22"/>
+<rect x="332" y="148" width="160" height="86" fill="none" stroke="#222"/>
+<line x1="332" y1="188" x2="492" y2="188" stroke="#222"/>
+<text x="412" y="163" font-size="11" text-anchor="middle" fill="#222">«entity»</text>
+<text x="412" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">OrderLine</text>
+<text x="340" y="204" font-size="12" fill="#222">product : ProductId</text>
+<text x="340" y="222" font-size="12" fill="#222">quantity : int</text>
+</svg>

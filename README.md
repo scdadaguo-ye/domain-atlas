@@ -1,5 +1,7 @@
 # domain-atlas
 
+中文 | [English](README.en.md)
+
 用 YAML 描述领域模型，生成**能点击的领域模型图**：点图上任何一个概念，就能看到它的定义、枚举每个取值的意思、约束和关系。
 
 ![订单示例](docs/order.svg)
