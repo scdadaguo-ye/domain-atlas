@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 0 1236 760" font-family="PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-labelledby="order-title order-desc"><title id="order-title">订单领域模型</title><desc id="order-desc">订单：订单（核心域）、售后（支撑域）、外部系统，共 6 个类、5 条关系。</desc>
+<rect x="-32" width="1236" height="760" fill="#fff"/>
+<rect x="834" y="80" width="350" height="316" fill="none" stroke="#bbb"/>
+<text x="846" y="102" font-size="13" font-weight="bold" fill="#222">图例</text>
+<rect x="850" y="114" width="26" height="8" fill="none" stroke="#222"/><rect x="850" y="122" width="56" height="12" fill="none" stroke="#222"/>
+<text x="920" y="128" font-size="12" fill="#222">限界上下文</text>
+<rect x="850" y="144" width="56" height="18" rx="3" fill="none" stroke="#777" stroke-dasharray="6 4"/>
+<text x="920" y="156" font-size="12" fill="#222">聚合边界（单类聚合省略）</text>
+<rect x="850" y="172" width="56" height="18" fill="#e0a000" fill-opacity="0.35" stroke="#222"/>
+<text x="920" y="184" font-size="12" fill="#222">«aggregate root» 聚合根</text>
+<rect x="850" y="200" width="56" height="18" fill="#2a9d5c" fill-opacity="0.22" stroke="#222"/>
+<text x="920" y="212" font-size="12" fill="#222">«entity» 实体（有标识）</text>
+<rect x="850" y="228" width="56" height="18" fill="#2a6fdb" fill-opacity="0.18" stroke="#222"/>
+<text x="920" y="240" font-size="12" fill="#222">«value object» 值对象（不可变）</text>
+<rect x="850" y="256" width="56" height="18" fill="#d9480f" fill-opacity="0.16" stroke="#222"/>
+<text x="920" y="268" font-size="12" fill="#222">«domain event» 领域事件（已发生的事实）</text>
+<rect x="850" y="284" width="56" height="18" fill="#777" fill-opacity="0.06" stroke="#222"/>
+<text x="920" y="296" font-size="12" fill="#222">«enumeration» 枚举（点字段看取值）</text>
+<line x1="850" y1="320" x2="906" y2="320" stroke="#222"/>
+<text x="850" y="317" font-size="9" fill="#222">1</text>
+<text x="906" y="317" font-size="9" text-anchor="end" fill="#222">0..*</text>
+<text x="920" y="324" font-size="12" fill="#222">关联：跨聚合，按 ID 引用</text>
+<polygon points="850,348 858,343 866,348 858,353" fill="#222" stroke="#222"/><line x1="866" y1="348" x2="906" y2="348" stroke="#222"/>
+<text x="920" y="352" font-size="12" fill="#222">组合：部分随整体生灭</text>
+<path d="M850,368H898L906,376V386H850Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<text x="854" y="381" font-size="9" fill="#222">{…}</text>
+<text x="920" y="380" font-size="12" fill="#222">约束；/x 为派生属性</text>
+<text x="20" y="38" font-size="24" font-weight="bold" fill="#222">订单领域模型</text>
+<line x1="20" y1="52" x2="1184" y2="52" stroke="#bbb"/>
+<rect x="36" y="120" width="752" height="214" rx="4" fill="none" stroke="#777" stroke-dasharray="6 4"/>
+<text x="44" y="135" font-size="11" fill="#777">聚合：订单</text>
+<rect x="20" y="80" width="111" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="20" y="104" width="784" height="246" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="30" y="97" font-size="13" font-weight="bold" fill="#222">订单（核心域）</text>
+<rect x="20" y="390" width="111" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="20" y="414" width="272" height="326" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="30" y="407" font-size="13" font-weight="bold" fill="#222">售后（支撑域）</text>
+<rect x="332" y="390" width="72" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="332" y="414" width="192" height="100" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="342" y="407" font-size="13" font-weight="bold" fill="#222">外部系统</text>
+<polyline points="268,191 352,191" fill="none" stroke="#222"/>
+<polygon points="252,191 260,196 268,191 260,186" fill="#222" stroke="#222"/>
+<text x="346" y="185" font-size="11" text-anchor="end" fill="#222">1..*</text>
+<polyline points="224,132 224,130 644,130 644,148" fill="none" stroke="#222"/>
+<polygon points="224,148 229,140 224,132 219,140" fill="#222" stroke="#222"/>
+<text x="650" y="140" font-size="11" fill="#222">1</text>
+<polyline points="252,224 282,224 282,449 256,449" fill="none" stroke="#222"/>
+<text x="258" y="218" font-size="11" fill="#222">1</text>
+<text x="262" y="443" font-size="11" fill="#222">0..*</text>
+<text x="290" y="296" font-size="11" fill="#222">申请</text>
+<polyline points="36,497 10,497 10,690 36,690" fill="none" stroke="#222" stroke-dasharray="5 4"/>
+<polyline points="26,685 36,690 26,695" fill="none" stroke="#222"/>
+<text x="2" y="598" font-size="11" text-anchor="end" fill="#222">发布</text>
+<polyline points="256,476 348,476" fill="none" stroke="#222" stroke-dasharray="5 4"/>
+<polyline points="338,471 348,476 338,481" fill="none" stroke="#222"/>
+<text x="302" y="492" font-size="11" text-anchor="middle" fill="#222">原路退回</text>
+<polyline points="152,252 152,276" fill="none" stroke="#777" stroke-dasharray="2 3"/>
+<path d="M52,276H242L252,286V322H52Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<path d="M242,276V286H252" fill="none" stroke="#e0a000"/>
+<text x="58" y="294" font-size="11.5" fill="#222">{至少有一个订单行}</text>
+<text x="58" y="310" font-size="11.5" fill="#222">{已关闭后不能再改}</text>
+<polyline points="146,516 146,540" fill="none" stroke="#777" stroke-dasharray="2 3"/>
+<path d="M36,540H266L276,550V586H36Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<path d="M266,540V550H276" fill="none" stroke="#e0a000"/>
+<text x="42" y="558" font-size="11.5" fill="#222">{订单 状态 = 已支付 才能退款}</text>
+<text x="42" y="574" font-size="11.5" fill="#222">{同一订单同时只能有一笔待审核的退款}</text>
+<rect x="52" y="148" width="200" height="40" fill="#e0a000" fill-opacity="0.35"/>
+<rect x="52" y="148" width="200" height="104" fill="none" stroke="#222"/>
+<line x1="52" y1="188" x2="252" y2="188" stroke="#222"/>
+<text x="152" y="163" font-size="11" text-anchor="middle" fill="#222">«aggregate root»</text>
+<text x="152" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">订单</text>
+<text x="60" y="204" font-size="12" fill="#222">订单号 : String</text>
+<text x="60" y="222" font-size="12" fill="#222">状态 : 待支付 | 已支付 | 已关闭</text>
+<text x="60" y="240" font-size="12" fill="#222">/总金额 : Money</text>
+<rect x="352" y="148" width="160" height="40" fill="#2a9d5c" fill-opacity="0.22"/>
+<rect x="352" y="148" width="160" height="86" fill="none" stroke="#222"/>
+<line x1="352" y1="188" x2="512" y2="188" stroke="#222"/>
+<text x="432" y="163" font-size="11" text-anchor="middle" fill="#222">«entity»</text>
+<text x="432" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">订单行</text>
+<text x="360" y="204" font-size="12" fill="#222">商品 : 商品编号</text>
+<text x="360" y="222" font-size="12" fill="#222">数量 : int</text>
+<rect x="612" y="148" width="160" height="40" fill="#2a6fdb" fill-opacity="0.18"/>
+<rect x="612" y="148" width="160" height="86" fill="none" stroke="#222"/>
+<line x1="612" y1="188" x2="772" y2="188" stroke="#222"/>
+<text x="692" y="163" font-size="11" text-anchor="middle" fill="#222">«value object»</text>
+<text x="692" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">收货地址</text>
+<text x="620" y="204" font-size="12" fill="#222">省市区 : String</text>
+<text x="620" y="222" font-size="12" fill="#222">详细地址 : String</text>
+<rect x="36" y="430" width="220" height="40" fill="#e0a000" fill-opacity="0.35"/>
+<rect x="36" y="430" width="220" height="86" fill="none" stroke="#222"/>
+<line x1="36" y1="470" x2="256" y2="470" stroke="#222"/>
+<text x="146" y="445" font-size="11" text-anchor="middle" fill="#222">«aggregate root»</text>
+<text x="146" y="462" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">退款</text>
+<text x="44" y="486" font-size="12" fill="#222">原因 : 质量问题 | 发错货 | 不想要了</text>
+<text x="44" y="504" font-size="12" fill="#222">状态 : 待审核 | 已退款 | 已关闭</text>
+<rect x="36" y="656" width="160" height="40" fill="#d9480f" fill-opacity="0.16"/>
+<rect x="36" y="656" width="160" height="68" fill="none" stroke="#222"/>
+<line x1="36" y1="696" x2="196" y2="696" stroke="#222"/>
+<text x="116" y="671" font-size="11" text-anchor="middle" fill="#222">«domain event»</text>
+<text x="116" y="688" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">已退款事件</text>
+<text x="44" y="712" font-size="12" fill="#222">退款时间 : Instant</text>
+<rect x="348" y="430" width="160" height="40" fill="#777" fill-opacity="0.1"/>
+<rect x="348" y="430" width="160" height="68" fill="none" stroke="#222"/>
+<line x1="348" y1="470" x2="508" y2="470" stroke="#222"/>
+<text x="428" y="445" font-size="11" text-anchor="middle" fill="#222">«external»</text>
+<text x="428" y="462" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">支付网关</text>
+<text x="356" y="486" font-size="12" fill="#222">流水号 : String</text>
+</svg>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>领域图谱</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3h12v10H2z' fill='%23fff' stroke='%23222'/%3E%3Cpath d='M2 3h12v4H2z' fill='%23f4deb0' stroke='%23222'/%3E%3C/svg%3E">
+<style>{{css}}</style>
+</head>
+<body>
+<main id="stage" aria-label="领域模型图">
+  <div id="paper"></div>
+  <div class="tools" role="toolbar" aria-label="图的显示">
+    <button type="button" id="out" aria-label="缩小">−</button>
+    <button type="button" id="fit" title="看全图（快捷键 0）"><span id="scale"></span></button>
+    <button type="button" id="in" aria-label="放大">+</button>
+    <button type="button" id="enums"></button>
+  </div>
+</main>
+<aside aria-label="释义">
+  <div class="bar">
+    <select id="models" aria-label="切换领域" hidden></select>
+    <input id="search" type="search" placeholder="搜概念、字段、枚举值" aria-label="搜索" aria-keyshortcuts="/" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="detail" tabindex="-1"></div>
+  <p id="status" class="sr" role="status"></p>
+</aside>
+<div id="tip" role="tooltip" hidden></div>
+<script type="application/json" id="data">{{data}}</script>
+<script type="module">{{js}}</script>
+</body>
+</html>

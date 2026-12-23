@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { relate } from '../src/concepts.mjs';
+import { parseGlossary } from '../src/glossary.mjs';
+import { importSvg } from '../src/import-svg.mjs';
+import { arrange, mergeLayout, readLayout } from '../src/layout.mjs';
+import { toMermaid } from '../src/mermaid.mjs';
+import { readModel } from '../src/model.mjs';
+import { Router, hits, segments } from '../src/route.mjs';
+import { exportSvg, interactiveSvg } from '../src/svg.mjs';
+
+const file = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const ORDER = file('../examples/order/model.yaml'), WORDS = file('../examples/order/GLOSSARY.md');
+const draw = (layout = {}, yaml = ORDER, words = WORDS) => arrange(readModel(yaml), layout, parseGlossary(words));
+const explain = (yaml = ORDER, words = WORDS) => { const g = parseGlossary(words); return relate(arrange(readModel(yaml), {}, g), g); };
+const problems = yaml => { try { readModel(yaml); return []; } catch (e) { return e.problems; } };
+const box = (scene, name) => scene.boxes.find(b => b.name === name);
+const plain = segs => segs.map(s => s[0]).join('');
+
+test('写错了会指出第几行、像是想写什么', () => {
+  assert.match(problems(ORDER.replace('组合: [订单, 订单行]', '组合: [订单, 订单航]'))[0], /^model\.yaml:\d+ 类「订单航」不存在，是不是「订单行」？$/);
+  assert.match(problems(ORDER.replace('kind: entity', 'kind: entiti'))[0], /model\.yaml:15 kind 不认识「entiti」，是不是「entity」？/);
+  assert.match(problems(ORDER.replace('rules:', 'rule:'))[0], /不认识「rule」，是不是「rules」？/);
+  assert.match(problems(ORDER.replace('基数: [1, 1..*]', '基数: [1]'))[0], /2 个类，写了 1 个基数/);
+  assert.match(problems(ORDER.replace('    订单行:', '    订单:'))[0], /model\.yaml:14 同一层里有重复的名称/);
+  assert.match(problems(ORDER.replace('aggregate: 订单 ', 'aggregate: 定单 '))[0], /聚合根「定单」不存在/);
+  assert.match(problems('name: 甲\ncontexts:\n\t乙:')[0], /model\.yaml:3 .*Tab/);
+  assert.equal(problems('contexts: {}').length, 1);
+  assert.throws(() => readLayout('classes:\n  订单: { x: 1 }'), /layout\.yaml:2 「订单」缺少数字 y/);
+});
+
+test('示例没有任何问题，关系能说成人话', () => {
+  const { concepts: c, issues } = explain();
+  assert.deepEqual(issues, []);
+  assert.deepEqual(c['订单—退款'].say.map(plain), ['每个 订单 对应 任意多个 退款', '每个 退款 对应 恰好 1 个 订单']);
+  assert.deepEqual(c['支付网关—退款'].say.map(plain), ['退款 → 支付网关']);
+});
+
+test('同名的枚举值按所属的类区分', () => {
+  const { concepts: c } = explain();
+  assert.equal(c['订单'].rules[1].find(s => s[0] === '已关闭')[1], '订单状态=已关闭');
+  assert.equal(c['退款'].rules[0].find(s => s[0] === '已支付')[1], '订单状态=已支付');
+  assert.equal(c['退款'].rules[1].find(s => s[0] === '待审核')[1], '退款状态=待审核');
+});
+
+test('用了禁用叫法、枚举没有释义会报出来', () => {
+  const of = (yaml, kind, words) => explain(yaml, words).issues.filter(i => i.kind === kind).map(i => i.text);
+  assert.equal(of(ORDER.replace('至少有一个订单行', '购买单据至少一行'), '用了禁用叫法').length, 1);
+  assert.deepEqual(of(ORDER.replace('流水号: String', '渠道: 微信 | 银行卡'), '枚举没有释义'), ['支付网关.渠道：微信、银行卡']);
+  assert.deepEqual(of(ORDER, '枚举没有字段在用', `${WORDS}\n**颜色**：\n- 红：红色\n- 蓝：蓝色\n`), ['颜色']);
+});
+
+test('加字段后框变高，保存过的线跟着走，别的不动', () => {
+  const saved = { classes: { 甲: { x: 0, y: 100 }, 乙: { x: 0, y: 400 } }, relations: { '甲—乙': { lines: [[[80, 168], [80, 400]]], labels: { name: [5, 300] } } } };
+  const yaml = n => `name: 测\ncontexts:\n  上下文:\n    甲:\n      kind: entity\n      fields: { ${Array.from({ length: n }, (_, i) => `f${i}: int`).join(', ')} }\n    乙:\n      kind: entity\nrelations:\n  - { 组合: [甲, 乙], 名称: 含 }`;
+  const words = '**甲**：\n甲\n';
+  const before = draw(saved, yaml(1), words), after = draw(saved, yaml(4), words);
+  assert.deepEqual(before.rels[0].lines, [[[80, 168], [80, 400]]]);
+  assert.deepEqual(before.rels[0].spots[0].at, [5, 300]);
+  assert.deepEqual(after.rels[0].lines, [[[80, 222], [80, 400]]]);
+  assert.notDeepEqual(after.rels[0].spots[0].at, [5, 300]); // 线动了，记下的文字位置作废
+  assert.deepEqual([box(after, '乙').x, box(after, '乙').y, after.notices.length], [0, 400, 0]);
+  const moved = draw({ ...saved, classes: { ...saved.classes, 乙: { x: 600, y: 400 } } }, yaml(1), words);
+  assert.match(moved.notices[0], /已自动重走/);
+  assert.ok(Math.abs(moved.rels[0].lines[0].at(-1)[0] - 600) <= 160);
+});
+
+test('新加的类自动找空位，位置并进原文件，注释还在', () => {
+  const first = draw(), text = mergeLayout('', first.fresh);
+  assert.deepEqual(draw(readLayout(text)).fresh, { classes: {}, rules: {} }); // 存下来以后就不再变
+  const kept = text.replace('classes:', '# 手工调过\nclasses:');
+  const yaml = ORDER.replace('  售后（支撑域）:', '    发票:\n      kind: entity\n      fields: { 抬头: String }\n  售后（支撑域）:');
+  const second = draw(readLayout(kept), yaml);
+  assert.deepEqual(Object.keys(second.fresh.classes), ['发票']);
+  assert.deepEqual(second.crowding, []);
+  for (const b of first.boxes.filter(b => !b.isEnum)) assert.deepEqual([box(second, b.name).x, box(second, b.name).y], [b.x, b.y]);
+  const merged = mergeLayout(kept, second.fresh);
+  assert.match(merged, /# 手工调过/);
+  assert.match(merged, /发票: \{ x: \d+, y: \d+ \}/);
+});
+
+test('不是成员的新类不会摆进别人的聚合框，摆进去了会报', () => {
+  const at = draw().fresh, plus = extra => ORDER.replace('  售后（支撑域）:', `    预约:\n      kind: aggregate root\n${extra}  售后（支撑域）:`);
+  const scene = draw(at, plus('      rules: [一单一约]\n'));
+  assert.deepEqual(scene.crowding, []);
+  const { x, y } = at.classes.订单行;
+  const wrong = draw({ ...at, classes: { ...at.classes, 预约: { x, y: y + 130 } } }, plus(''));
+  assert.ok(wrong.crowding.includes('「预约」落进了「聚合：订单」的框，但不是它的成员'));
+});
+
+test('框叠在一起会提示；改名后提示位置文件里的旧名字', () => {
+  const at = draw().fresh.classes;
+  assert.ok(draw({ classes: { ...at, 订单行: at.订单 } }).crowding.some(s => /「订单」和「订单行」重叠/.test(s)));
+  assert.match(draw({ classes: { 定单: { x: 0, y: 0 } } }).notices[0], /「定单」在模型里没有，是不是「订单」？/);
+});
+
+test('走线只走横竖，不穿框，不和别的线重叠', () => {
+  let seed = 7;
+  const random = n => (seed = seed * 48271 % 2147483647) % n;
+  for (let round = 0; round < 12; round++) {
+    const boxes = Array.from({ length: 16 }, (_, i) => ({ x: (i % 4) * 330 + random(60), y: Math.floor(i / 4) * 260 + random(50), w: 140 + random(80), h: 70 + random(90) }));
+    const router = new Router(boxes), laid = [];
+    for (let k = 0; k < 14; k++) {
+      const a = random(16), b = (a + 1 + random(15)) % 16, found = router.connect(boxes[a], boxes[b], { owner: k });
+      if (!found) continue;
+      router.add(k, [found.line]);
+      const segs = segments(found.line);
+      for (const s of segs) {
+        assert.ok(s[0][0] === s[1][0] || s[0][1] === s[1][1]);
+        boxes.forEach((o, i) => { if (i !== a && i !== b) assert.ok(!hits(s, o), `第 ${round} 轮第 ${k} 条线穿过了框`); });
+        for (const t of laid) {
+          const i = s[0][0] === s[1][0] ? 0 : 1, j = 1 - i;
+          if (t[0][i] !== t[1][i] || t[0][i] !== s[0][i]) continue;
+          const shared = Math.min(Math.max(s[0][j], s[1][j]), Math.max(t[0][j], t[1][j])) - Math.max(Math.min(s[0][j], s[1][j]), Math.min(t[0][j], t[1][j]));
+          assert.ok(shared <= 0, `第 ${round} 轮第 ${k} 条线和别的线重叠了`);
+        }
+      }
+      laid.push(...segs);
+    }
+    assert.ok(laid.length > 14);
+  }
+});
+
+test('导出的 SVG 能原样导入回来', () => {
+  const model = readModel(ORDER), scene = draw(), bare = WORDS.replace(/^- .*\n/gm, '');
+  const back = importSvg({ svg: exportSvg(scene, model), glossary: bare, id: 'order', name: '订单' });
+  assert.deepEqual(back.issues, []);
+  const again = readModel(back.model), shape = m => m.classes.map(c => [c.name, c.kind, c.context, c.aggregate, c.fields.map(f => [f.label, f.type]), c.rules]).sort();
+  assert.deepEqual(shape(again), shape(model));
+  const links = m => m.relations.map(r => [r.kind, r.ends.map(e => [e.name, e.mult]), r.label]).sort();
+  assert.deepEqual(links(again), links(model));
+  const redrawn = arrange(again, readLayout(back.layout), parseGlossary(back.glossary));
+  for (const b of scene.boxes.filter(b => !b.isEnum)) assert.deepEqual([box(redrawn, b.name).x, box(redrawn, b.name).y, box(redrawn, b.name).h], [b.x, b.y, b.h]);
+  assert.deepEqual(redrawn.rels.map(r => r.lines).sort(), scene.rels.map(r => r.lines).sort());
+});
+
+test('文字里的尖括号不会变成标签', () => {
+  const yaml = ORDER.replace('流水号: String', '明细: List<script>'), g = parseGlossary(WORDS), scene = arrange(readModel(yaml), {}, g);
+  assert.ok(!interactiveSvg(scene, relate(scene, g).paint).svg.includes('<script>'));
+  assert.ok(!exportSvg(scene, readModel(yaml)).includes('<script>'));
+});
+
+test('Mermaid 导出带上类型、基数和约束', () => {
+  const out = toMermaid(readModel(ORDER), parseGlossary(WORDS));
+  assert.match(out, /^classDiagram\n/);
+  assert.match(out, /C1 "1" \*-- "1\.\.\*" C2/);
+  assert.match(out, /<<aggregate root>>/);
+  assert.match(out, /状态 : 待支付 \| 已支付 \| 已关闭/);
+});
+
+test('命令行：新建、生成、检查，且不覆盖已有文件', () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'atlas-')), 'shop'), cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+  execFileSync(process.execPath, [cli, 'init', dir]);
+  assert.equal(run('build', dir).status, 0);
+  for (const f of ['dist/shop.html', 'dist/shop.svg', 'dist/shop.mmd', 'layout.yaml']) assert.ok(existsSync(join(dir, f)), f);
+  assert.equal(run('check', dir).status, 0);
+  const again = run('init', dir);
+  assert.deepEqual([again.status, /已经存在/.test(again.stderr)], [1, true]);
+  writeFileSync(join(dir, 'model.yaml'), 'name: 甲\ncontexts: [1]');
+  const broken = run('check', dir);
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /model\.yaml:2 /);
+  assert.ok(!/at .*\.mjs/.test(broken.stderr)); // 不甩调用栈给用户
+});

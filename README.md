@@ -1,0 +1,66 @@
+# domain-atlas
+
+用 YAML 描述领域模型，生成**能点击的领域模型图**：点图上任何一个概念，就能看到它的定义、枚举每个取值的意思、约束和关系。
+
+![订单示例](docs/order.svg)
+
+- **图和词表是一体的**：定义写在 `GLOSSARY.md`，图上直接能查；用了禁用叫法、枚举缺释义会提示。
+- **只写内容，不管坐标**：框多大、线怎么走由工具算。摆好的位置会存下来，改内容不会打乱排版。
+- **结果是一个 HTML 文件**：双击就能开，可以直接发给别人；同时导出 SVG 和 Mermaid。
+- **不依赖 AI，也不联网**：同一份 YAML 画出来的图永远一样。想让 AI 代写，装上自带的技能就行。
+
+## 开始用
+
+需要 Node.js 22 以上。
+
+```bash
+git clone https://github.com/scdadaguo-ye/domain-atlas.git
+cd domain-atlas
+npm install && npm link        # 装好后 domain-atlas 命令全局可用
+
+domain-atlas init shop         # 新建一个能直接跑的例子
+domain-atlas build shop        # 生成 shop/dist/shop.html
+```
+
+然后改 `shop/model.yaml` 和 `shop/GLOSSARY.md`，再 `build` 一次。在 VS Code 里装 YAML 插件（redhat.vscode-yaml），写的时候会有补全和报错。
+
+文件怎么写，见[格式说明](skills/domain-atlas/references/format.md)。
+
+## 让 AI 来写
+
+仓库自带一个技能，教 AI 从代码和文档里整理模型、写 YAML、自己检查并改对。支持技能目录的工具（Claude Code 等）都能用，软链过去即可：
+
+```bash
+ln -s "$PWD/skills/domain-atlas" ~/.claude/skills/domain-atlas
+```
+
+然后直接说「把这个项目的订单模块画成领域模型图」。
+
+## 命令
+
+| 命令 | 作用 |
+|---|---|
+| `domain-atlas init <目录>` | 新建例子 |
+| `domain-atlas build <目录>... [-o 输出目录]` | 生成网页、SVG、Mermaid；给多个目录就合成一个网页，可以切换领域 |
+| `domain-atlas check <目录>...` | 只检查；有必须改的问题时退出码是 1，可以放进 CI |
+| `domain-atlas import <旧图.svg> <词表.md> -o <目录>` | 把早期手画的 SVG 转成 YAML |
+
+`build` 可以加 `--theme classic` 换成线框外观。
+
+## 和 Mermaid 有什么不同
+
+Mermaid 是通用画图工具；这里只画领域模型，但懂聚合、枚举、约束和词表，位置也由你定。两者可以一起用：每次生成都会带一份 Mermaid，贴到 GitHub 之类的地方。
+
+## 参与开发
+
+```bash
+npm test
+```
+
+代码在 `src/`：`model` 读 YAML → `layout` 和 `route` 算位置与走线 → `concepts` 关联词表 → `svg`、`mermaid`、`page/` 输出。颜色和字号都在 `style.mjs`。
+
+连线规则（只走横竖、线头错开、不穿框、不重叠）参考了 diagram-design 技能（MIT）；网页外观参考了 [getdesign.md](https://getdesign.md) 的公开设计分析。
+
+## 许可证
+
+[MIT](LICENSE)

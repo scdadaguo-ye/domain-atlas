@@ -1,0 +1,74 @@
+/* 原版：面板沿用图上的画法，直角、细黑线、分格的类框、琥珀色便签。朱红只用于「当前看的是这个」。 */
+:root {
+  --ink: #222;
+  --soft: #666;
+  --hair: #dcdcdc;
+  --pen: #c2341d;
+  --note: #e0a000;
+  --panel: 392px;
+  color-scheme: light;
+  font: 14px/1.65 "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+}
+body { background: #fff; }
+button, input, select { border-radius: 0; }
+
+.tools button { margin-left: -1px; background: #fff; border: 1px solid var(--ink); }
+.tools button:hover { background: #f3f3f3; }
+#enums { margin-left: 12px; }
+
+aside { border-left: 1px solid var(--ink); background: #fff; }
+.bar { border-bottom: 1px solid var(--ink); }
+.bar select { max-width: 45%; border: 0; border-right: 1px solid var(--ink); background: #fff; padding: 0 10px; }
+.bar input { height: 48px; padding: 0 16px; border: 0; background: none; }
+.bar input::placeholder { color: var(--soft); }
+.bar :focus-visible { outline-offset: -2px; }
+#detail { padding: 16px 16px 40px; }
+
+a { color: inherit; text-decoration: underline dotted #999; text-underline-offset: 3px; }
+a:hover, a.hot { color: var(--pen); text-decoration-color: currentColor; }
+.crumbs { margin-bottom: 12px; }
+.crumbs a { color: var(--soft); text-decoration: none; }
+.crumbs a:first-child::before { content: "← "; }
+.crumbs > :not(:first-child), .glyph, .index h1 { display: none; }
+
+.card { border: 1px solid var(--ink); }
+.card > header { padding: 10px 16px 12px; text-align: center; background: var(--tint); }
+.card > header p { font-size: 12px; line-height: 1.5; }
+.card h1 { font-size: 19px; line-height: 1.4; text-wrap: balance; }
+.card h1.abstract { font-style: italic; }
+.card > section, .card > .lead { border-top: 1px solid var(--ink); padding: 12px 16px 14px; }
+h2 { font-size: 12px; font-weight: 400; color: var(--soft); margin-bottom: 6px; }
+.lead > * + *, section > p + p { margin-top: 8px; }
+.quiet { color: var(--soft); font-size: 13px; }
+.absent { margin-top: 12px; }
+s { text-decoration-color: var(--pen); }
+
+.pairs { gap: 5px 14px; }
+.pairs dt { font-weight: 500; }
+.pairs .on { color: var(--pen); }
+.pairs dt.on { font-weight: 600; }
+.rules li { background: rgb(224 160 0 / .12); border: 1px solid var(--note); padding: 6px 10px; }
+.rules li + li { margin-top: -1px; }
+.stack li + li { margin-top: 8px; }
+
+.index h2 { margin: 20px 0 6px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.index ul { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.index a { text-decoration: none; }
+.index a:hover { text-decoration: underline; }
+.index .off { color: var(--soft); }
+.chip.plain { display: none; }
+.chip:not(.plain) { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border: 1px solid var(--ink); background: var(--tint); }
+
+.found li + li { border-top: 1px solid var(--hair); }
+.found a { display: block; padding: 9px 0; text-decoration: none; }
+.found b { font-weight: 600; }
+.found small { font-size: 12px; color: var(--soft); margin-left: 8px; }
+.found p { font-size: 13px; color: var(--soft); }
+
+#tip { padding: 9px 12px 10px; border: 1px solid var(--ink); box-shadow: 0 6px 22px rgb(0 0 0 / .16); font-size: 13px; line-height: 1.6; }
+#tip b { font-size: 14px; }
+#tip b + small { margin-left: 8px; color: var(--soft); }
+#tip .pairs { gap: 2px 10px; }
+
+@media (max-width: 820px) { aside { border-left: 0; border-top: 1px solid var(--ink); } }

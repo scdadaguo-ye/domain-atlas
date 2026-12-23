@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "domain-atlas 领域模型",
+  "type": "object",
+  "required": ["name", "contexts"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "description": "输出文件名，默认用所在目录名" },
+    "name": { "type": "string", "description": "领域名称，如 订单" },
+    "title": { "type": "string", "description": "图上的大标题，默认是「名称 + 领域模型」" },
+    "subtitle": { "type": "string", "description": "右上角的小字" },
+    "glossary": { "type": "string", "description": "词表路径，相对本文件；默认是同目录的 GLOSSARY.md" },
+    "contexts": {
+      "type": "object",
+      "description": "限界上下文 → 里面的类",
+      "additionalProperties": { "type": ["object", "null"], "additionalProperties": { "$ref": "#/definitions/class" } }
+    },
+    "relations": { "type": ["array", "null"], "items": { "$ref": "#/definitions/relation" } }
+  },
+  "definitions": {
+    "class": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "构造型；子类可以不写。外部系统可以在后面加说明，如 external · CF",
+          "anyOf": [
+            { "enum": ["aggregate root", "entity", "value object", "domain event", "domain service", "read model", "external"] },
+            { "type": "string", "pattern": "^(aggregate root|entity|value object|domain event|domain service|read model|external) .+" }
+          ]
+        },
+        "abstract": { "type": "boolean", "description": "抽象类，类名用斜体" },
+        "aggregate": { "type": "string", "description": "属于哪个聚合根；写在成员上，聚合根自己不用写" },
+        "fields": {
+          "type": ["object", "null"],
+          "description": "字段名: 类型。字段名前加 / 表示派生；类型写枚举名，取值从词表里取；末尾加 [0..1] 表示可空",
+          "additionalProperties": { "type": ["string", "number", "null"] }
+        },
+        "rules": { "type": ["array", "null"], "description": "约束，一条一句话，不用写花括号", "items": { "type": "string" } }
+      }
+    },
+    "ends": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["关联"] }, { "required": ["组合"] }, { "required": ["聚合"] }, { "required": ["泛化"] }, { "required": ["依赖"] }],
+      "properties": {
+        "关联": { "$ref": "#/definitions/ends", "description": "[甲, 乙]" },
+        "组合": { "$ref": "#/definitions/ends", "description": "[整体, 部分]，部分随整体生灭" },
+        "聚合": { "$ref": "#/definitions/ends", "description": "[整体, 部分]，部分可独立存在" },
+        "泛化": { "$ref": "#/definitions/ends", "description": "[父类, 子类, 子类…]" },
+        "依赖": { "$ref": "#/definitions/ends", "description": "[被依赖的, 来源, 来源…]，箭头指向第一个" },
+        "基数": { "type": "array", "description": "和类一一对应，如 [1, 0..*]；后面可以空格接角色名", "items": { "type": ["string", "number", "null"] } },
+        "限定": { "type": "string", "description": "第一个类按什么键找到唯一的对方" },
+        "名称": { "type": "string", "description": "写在线旁边的关系名" },
+        "二选一": { "type": "string", "description": "两条关系写同一个名字，表示只能成立一条" }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+/* 两套外观共用的骨架：布局、图上的命中和高亮。颜色一律走 --pen。 */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); }
+h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#stage { position: relative; overflow: hidden; min-height: 0; }
+#paper { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#paper.dragging { cursor: grabbing; }
+#paper svg { display: block; width: 100%; height: 100%; }
+#paper [data-ref], #paper [data-o^="b"], #paper [data-o^="n"], #paper [data-o^="r"] { cursor: pointer; }
+#paper.dragging * { cursor: grabbing; }
+#paper polyline.hit { pointer-events: stroke; }
+#paper [data-o] { transition: opacity .16s; }
+#paper .focus [data-o]:not(.lit, [data-o^="c"]) { opacity: .16; }
+#paper .focus [data-o^="c"]:not(.lit) { opacity: .45; }
+#paper .no-enums [data-z] { display: none; }
+#paper .word { fill: transparent; }
+#paper .word.hot, #paper .word.mark { fill: var(--pen); fill-opacity: .18; }
+#paper .hit.hot { stroke: var(--pen); stroke-opacity: .28; }
+#paper rect.hit.hot { stroke-width: 5; }
+#paper .picked { fill: none; stroke: var(--pen); stroke-width: 2.5; pointer-events: none; }
+
+.tools { position: absolute; left: 16px; bottom: 16px; display: flex; }
+.tools button { height: 34px; min-width: 34px; padding: 0 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.tools button:focus-visible { z-index: 1; }
+#fit { min-width: 60px; }
+
+aside { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.bar { display: flex; }
+.bar input { flex: 1; min-width: 0; }
+#detail { overflow: auto; overscroll-behavior: contain; }
+#detail:focus { outline: none; }
+.pairs { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); }
+.pairs dd { overflow-wrap: anywhere; }
+.rules li { white-space: pre-line; }
+.found p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#tip { position: fixed; z-index: 2; max-width: 340px; max-height: 60vh; overflow: auto; background: #fff; }
+
+@media (max-width: 820px) { body { grid-template: minmax(0, 1fr) minmax(0, 1fr) / 100%; } }
+@media (prefers-reduced-motion: reduce) { #paper [data-o] { transition: none; } }

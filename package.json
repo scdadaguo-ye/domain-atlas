@@ -1,0 +1,42 @@
+{
+  "name": "domain-atlas",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scdadaguo-ye/domain-atlas.git"
+  },
+  "description": "用 YAML 描述领域模型，生成可点击的领域模型图",
+  "keywords": [
+    "ddd",
+    "domain-model",
+    "domain-driven-design",
+    "diagram",
+    "glossary",
+    "ubiquitous-language"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "domain-atlas": "src/cli.mjs"
+  },
+  "files": [
+    "src",
+    "schema",
+    "skills",
+    "examples/order/model.yaml",
+    "examples/order/GLOSSARY.md",
+    "examples/order/layout.yaml",
+    "docs/order.svg"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "example": "node src/cli.mjs build examples/order"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

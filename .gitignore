@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.DS_Store
+# 第三方设计分析，只在本地参考
+docs/design-reference.md
