@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+**[在线演示 →](https://scdadaguo-ye.github.io/domain-atlas/#order)** 不用安装，直接点着看生成出来的图。
+
 用 YAML 描述领域模型，生成**能点击的领域模型图**：点图上任何一个概念，就能看到它的定义、枚举每个取值的意思、约束和关系。
 
 ![订单示例](docs/order.svg)

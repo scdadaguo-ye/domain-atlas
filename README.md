@@ -2,6 +2,8 @@
 
 English | [中文](README.zh.md)
 
+**[Live demo →](https://scdadaguo-ye.github.io/domain-atlas/#shop)** click around a generated diagram, nothing to install.
+
 Describe a DDD domain model in YAML and get a **clickable domain model diagram**: click any concept to see its definition, what each enum value means, its rules and its relations.
 
 ![Shop example](docs/shop.svg)
