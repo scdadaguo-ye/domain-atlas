@@ -1,0 +1,12 @@
+# Positions only, no content. Delete an entry and it is placed automatically again.
+
+classes:
+  Order: { x: 52, y: 148 }
+  OrderLine: { x: 352, y: 148 }
+  ShippingAddress: { x: 612, y: 148 }
+  Refund: { x: 36, y: 450 }
+  RefundIssued: { x: 36, y: 660 }
+  PaymentGateway: { x: 500, y: 450 }
+rules:
+  Order: { x: 52, y: 276, w: 200 }
+  Refund: { x: 36, y: 560, w: 300 }

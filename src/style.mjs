@@ -3,16 +3,16 @@
 export const INK = '#222', SOFT = '#777', NOTE = '#e0a000';
 export const FONT = 'PingFang SC, Microsoft YaHei, sans-serif';
 
-// 构造型 → 标题底色、中文说明（图例和网页用）
+// 构造型 → 标题底色、中文名、图例里的英文说明（构造型本身就是英文，不用再译名称）
 export const KINDS = {
-  'aggregate root': { tint: ['#e0a000', 0.35], name: '聚合根' },
-  entity: { tint: ['#2a9d5c', 0.22], name: '实体（有标识）' },
-  'value object': { tint: ['#2a6fdb', 0.18], name: '值对象（不可变）' },
-  'domain event': { tint: ['#d9480f', 0.16], name: '领域事件（已发生的事实）' },
-  'domain service': { tint: ['#7048e8', 0.14], name: '领域服务（无状态）' },
-  'read model': { tint: ['#777', 0.18], name: '读模型（投影，只读）' },
-  external: { tint: ['#777', 0.1], name: '外部系统' },
-  enumeration: { tint: ['#777', 0.06], name: '枚举（点字段看取值）' },
+  'aggregate root': { tint: ['#e0a000', 0.35], name: '聚合根', note: 'changed as one unit' },
+  entity: { tint: ['#2a9d5c', 0.22], name: '实体（有标识）', note: 'has an identity' },
+  'value object': { tint: ['#2a6fdb', 0.18], name: '值对象（不可变）', note: 'immutable' },
+  'domain event': { tint: ['#d9480f', 0.16], name: '领域事件（已发生的事实）', note: 'something that happened' },
+  'domain service': { tint: ['#7048e8', 0.14], name: '领域服务（无状态）', note: 'stateless' },
+  'read model': { tint: ['#777', 0.18], name: '读模型（投影，只读）', note: 'derived, read-only' },
+  external: { tint: ['#777', 0.1], name: '外部系统', note: 'owned by another system' },
+  enumeration: { tint: ['#777', 0.06], name: '枚举（点字段看取值）', note: 'click a field for its values' },
 };
 export const PLAIN = { tint: ['#e0a000', 0.15] }; // 没写构造型的类，一般是泛化出来的子类
 export const kindOf = kind => KINDS[kind] ?? KINDS[Object.keys(KINDS).find(k => kind.startsWith(`${k} `))] ?? PLAIN;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +21,8 @@ const explain = (yaml = ORDER, words = WORDS) => { const g = parseGlossary(words
 const problems = yaml => { try { readModel(yaml); return []; } catch (e) { return e.problems; } };
 const box = (scene, name) => scene.boxes.find(b => b.name === name);
 const plain = segs => segs.map(s => s[0]).join('');
+const SHOP = file('../examples/shop/model.yaml'), SHOP_WORDS = file('../examples/shop/GLOSSARY.md');
+const HAN = /\p{Script=Han}/u;
 
 test('写错了会指出第几行、像是想写什么', () => {
   assert.match(problems(ORDER.replace('组合: [订单, 订单行]', '组合: [订单, 订单航]'))[0], /^model\.yaml:\d+ 类「订单航」不存在，是不是「订单行」？$/);
@@ -153,10 +155,40 @@ test('Mermaid 导出带上类型、基数和约束', () => {
   assert.match(out, /状态 : 待支付 \| 已支付 \| 已关闭/);
 });
 
+test('英文模型：图、概念、提示里没有一个汉字', () => {
+  const g = parseGlossary(SHOP_WORDS), model = readModel(SHOP), scene = arrange(model, {}, g), info = relate(scene, g);
+  assert.deepEqual(info.issues, []);
+  assert.ok(!HAN.test(exportSvg(scene, model)));
+  assert.ok(!HAN.test(JSON.stringify({ ...info, paint: null, concepts: Object.values(info.concepts), owners: null })));
+  assert.deepEqual(info.concepts['Order—OrderLine'].say.map(plain), ['Each Order contains at least one OrderLine', 'Each OrderLine belongs to exactly one Order']);
+  assert.match(problems(SHOP.replace('[Order, OrderLine]', '[Order, OrderLin]'))[0], /^model\.yaml:\d+ class "OrderLin" does not exist, did you mean "OrderLine"\?$/);
+  assert.match(problems(SHOP.replace('multiplicity: [1, 1..*]', 'multiplicty: [1, 1..*]'))[0], /unknown key "multiplicty" in a relation, did you mean "multiplicity"\?/);
+});
+
+test('中英文关键词和冒号都认，语言可以指定', () => {
+  const mixed = SHOP.replace('composition: [Order, OrderLine], multiplicity', '组合: [Order, OrderLine], 基数');
+  assert.deepEqual(readModel(mixed).relations.map(r => ({ ...r, line: 0 })), readModel(SHOP).relations.map(r => ({ ...r, line: 0 })));
+  assert.deepEqual([SHOP, mixed, ORDER, `language: zh\n${SHOP}`, `language: en\n${ORDER}`].map(s => readModel(s).language), ['en', 'en', 'zh', 'zh', 'en']);
+  assert.match(problems(`language: fr\n${SHOP}`)[0], /language must be en or zh/);
+  const strip = md => parseGlossary(md).sections.map(s => s.terms);
+  assert.deepEqual(strip(SHOP_WORDS.replace(/^(\*\*.+\*\*|- \w+): ?/gm, '$1：')), strip(SHOP_WORDS));
+  const [term] = strip('**Order** (Refund):\nfirst line\nsecond line\n_Avoid_: cart (web, app), deal\n')[0];
+  assert.deepEqual([term.only, term.def, term.avoid], ['Refund', 'first line second line', [{ word: 'cart', why: 'web, app' }, { word: 'deal', why: undefined }]]);
+});
+
+test('英文按整个单词认，折行不丢空格', () => {
+  const rule = 'Reorders are not Orders, and a cartridge is not a cart, however long this sentence gets before it wraps';
+  const { concepts: c, issues } = explain(SHOP.replace('Has at least one OrderLine', rule), SHOP_WORDS.replace('purchase slip', 'cart'));
+  assert.equal(plain(c.Order.rules[0]), rule);
+  assert.deepEqual(c.Order.rules[0].filter(s => s[1]), [['Orders', 'Order']]);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0].text, /^"cart" should be "Order"/);
+});
+
 test('命令行：新建、生成、检查，且不覆盖已有文件', () => {
   const dir = join(mkdtempSync(join(tmpdir(), 'atlas-')), 'shop'), cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
-  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
-  execFileSync(process.execPath, [cli, 'init', dir]);
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'zh_CN.UTF-8' } });
+  assert.equal(run('init', dir).status, 0);
   assert.equal(run('build', dir).status, 0);
   for (const f of ['dist/shop.html', 'dist/shop.svg', 'dist/shop.mmd', 'layout.yaml']) assert.ok(existsSync(join(dir, f)), f);
   assert.equal(run('check', dir).status, 0);
@@ -167,4 +199,9 @@ test('命令行：新建、生成、检查，且不覆盖已有文件', () => {
   assert.equal(broken.status, 1);
   assert.match(broken.stderr, /model\.yaml:2 /);
   assert.ok(!/at .*\.mjs/.test(broken.stderr)); // 不甩调用栈给用户
+  const other = `${dir}-en`;
+  for (const args of [['init', other], ['build', other], ['check', other], ['--help'], ['init', other], ['nope'], ['check', `${dir}-none`]]) {
+    const { stdout, stderr } = run(...args, '--lang', 'en');
+    assert.ok(stdout + stderr && !HAN.test(stdout + stderr), args.join(' '));
+  }
 });

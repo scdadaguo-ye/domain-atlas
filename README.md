@@ -1,68 +1,118 @@
 # domain-atlas
 
-中文 | [English](README.en.md)
+English | [中文](README.zh.md)
 
-用 YAML 描述领域模型，生成**能点击的领域模型图**：点图上任何一个概念，就能看到它的定义、枚举每个取值的意思、约束和关系。
+Describe a DDD domain model in YAML and get a **clickable domain model diagram**: click any concept to see its definition, what each enum value means, its rules and its relations.
 
-![订单示例](docs/order.svg)
+![Shop example](docs/shop.svg)
 
-- **图和词表是一体的**：定义写在 `GLOSSARY.md`，图上直接能查；用了禁用叫法、枚举缺释义会提示。
-- **只写内容，不管坐标**：框多大、线怎么走由工具算。摆好的位置会存下来，改内容不会打乱排版。
-- **结果是一个 HTML 文件**：双击就能开，可以直接发给别人；同时导出 SVG 和 Mermaid。
-- **不依赖 AI，也不联网**：同一份 YAML 画出来的图永远一样。想让 AI 代写，装上自带的技能就行。
+- **Diagram and glossary are one thing.** Definitions live in `GLOSSARY.md` and are looked up right on the diagram. Discouraged names and undocumented enum values are reported.
+- **Write content, not coordinates.** Box sizes and line routing are computed. Positions are saved, so editing the model does not reshuffle the diagram.
+- **The result is a single HTML file.** Double-click to open it, or send it to someone. SVG and Mermaid are exported too.
+- **English and Chinese.** Legend, web page and messages follow the language of the model.
+- **No AI and no network needed.** The same files always give the same diagram. If you want an AI agent to write the YAML, a skill is included.
 
-## 开始用
+## Getting started
 
-需要 Node.js 22 以上。
+Requires Node.js 22 or later.
 
 ```bash
 git clone https://github.com/scdadaguo-ye/domain-atlas.git
 cd domain-atlas
-npm install && npm link        # 装好后 domain-atlas 命令全局可用
+npm install && npm link            # makes the domain-atlas command available everywhere
 
-domain-atlas init shop         # 新建一个能直接跑的例子
-domain-atlas build shop        # 生成 shop/dist/shop.html
+domain-atlas init shop --lang en   # creates the example shown above
+domain-atlas build shop            # writes shop/dist/shop.html, .svg and .mmd
 ```
 
-然后改 `shop/model.yaml` 和 `shop/GLOSSARY.md`，再 `build` 一次。在 VS Code 里装 YAML 插件（redhat.vscode-yaml），写的时候会有补全和报错。
+Then edit `shop/model.yaml` and `shop/GLOSSARY.md` and build again. In VS Code, the YAML extension (redhat.vscode-yaml) gives you completion and error checking as you type.
 
-文件怎么写，见[格式说明](skills/domain-atlas/references/format.md)。
+## What the files look like
 
-## 让 AI 来写
+`model.yaml`:
 
-仓库自带一个技能，教 AI 从代码和文档里整理模型、写 YAML、自己检查并改对。支持技能目录的工具（Claude Code 等）都能用，软链过去即可：
+```yaml
+name: Shop
+contexts:
+  Ordering:
+    Order:
+      kind: aggregate root
+      fields:
+        number: String
+        status: OrderStatus        # an enum; its values come from the glossary
+        /total: Money              # a leading / means the value is derived
+      rules:
+        - Cannot change once Closed
+    OrderLine:
+      kind: entity
+      aggregate: Order             # the aggregate root it belongs to
+      fields:
+        product: ProductId
+        quantity: int
+relations:
+  - { composition: [Order, OrderLine], multiplicity: [1, 1..*] }
+```
+
+`GLOSSARY.md`:
+
+```md
+# Shop
+
+Selling products to customers.
+
+## Ordering
+
+**Order**:
+One purchase made by a customer.
+_Avoid_: cart, basket
+
+**OrderLine**:
+One product in an order, with its quantity.
+
+**OrderStatus**:
+How far the order has progressed.
+- Open: not paid yet
+- Paid: money received
+- Closed: cancelled or completed, final
+```
+
+Everything else is in the [format reference](skills/domain-atlas/references/format.md).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `domain-atlas init <dir>` | Create an example |
+| `domain-atlas build <dir>... [-o <output dir>]` | Generate the web page, SVG and Mermaid; several directories become one page with a domain switcher |
+| `domain-atlas check <dir>...` | Check only; exits with 1 if something must be fixed, so it works in CI |
+| `domain-atlas import <old.svg> <glossary.md> -o <dir>` | Convert an early hand-drawn SVG to YAML (Chinese diagrams only) |
+
+Add `--theme classic` to `build` for a wireframe look. Messages follow the system language; use `--lang en` or `--lang zh` to choose.
+
+## Letting an AI agent write it
+
+The repository includes a skill that teaches an agent to work out the model from code and documents, write the YAML, then check and correct it. Link it into any tool that supports skill directories, such as Claude Code:
 
 ```bash
 ln -s "$PWD/skills/domain-atlas" ~/.claude/skills/domain-atlas
 ```
 
-然后直接说「把这个项目的订单模块画成领域模型图」。
+Then ask for something like "draw the domain model of the order module".
 
-## 命令
+## How is this different from Mermaid?
 
-| 命令 | 作用 |
-|---|---|
-| `domain-atlas init <目录>` | 新建例子 |
-| `domain-atlas build <目录>... [-o 输出目录]` | 生成网页、SVG、Mermaid；给多个目录就合成一个网页，可以切换领域 |
-| `domain-atlas check <目录>...` | 只检查；有必须改的问题时退出码是 1，可以放进 CI |
-| `domain-atlas import <旧图.svg> <词表.md> -o <目录>` | 把早期手画的 SVG 转成 YAML |
+Mermaid is a general diagram tool. This one only draws domain models, but it understands aggregates, enums, rules and glossaries, and you decide where things go. They work together: every build also writes a Mermaid file you can paste into GitHub.
 
-`build` 可以加 `--theme classic` 换成线框外观。
-
-## 和 Mermaid 有什么不同
-
-Mermaid 是通用画图工具；这里只画领域模型，但懂聚合、枚举、约束和词表，位置也由你定。两者可以一起用：每次生成都会带一份 Mermaid，贴到 GitHub 之类的地方。
-
-## 参与开发
+## Contributing
 
 ```bash
 npm test
 ```
 
-代码在 `src/`：`model` 读 YAML → `layout` 和 `route` 算位置与走线 → `concepts` 关联词表 → `svg`、`mermaid`、`page/` 输出。颜色和字号都在 `style.mjs`。
+The code is in `src/`: `model` reads the YAML → `layout` and `route` compute positions and lines → `concepts` links the glossary → `svg`, `mermaid` and `page/` write the output. Colours and font sizes are all in `style.mjs`. Messages are written in both languages where they are used: `t('中文', 'English')`. Code comments are in Chinese.
 
-连线规则（只走横竖、线头错开、不穿框、不重叠）参考了 diagram-design 技能（MIT）；网页外观参考了 [getdesign.md](https://getdesign.md) 的公开设计分析。
+The line-routing rules (horizontal and vertical only, separate attachment points, no crossing boxes, no overlaps) are based on the diagram-design skill (MIT). The page style draws on the public design analyses at [getdesign.md](https://getdesign.md).
 
-## 许可证
+## License
 
 [MIT](LICENSE)

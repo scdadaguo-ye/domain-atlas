@@ -7,7 +7,7 @@
     "type": "git",
     "url": "git+https://github.com/scdadaguo-ye/domain-atlas.git"
   },
-  "description": "用 YAML 描述领域模型，生成可点击的领域模型图",
+  "description": "Clickable DDD domain model diagrams from YAML / 用 YAML 描述领域模型，生成可点击的领域模型图",
   "keywords": [
     "ddd",
     "domain-model",
@@ -30,12 +30,16 @@
     "examples/order/model.yaml",
     "examples/order/GLOSSARY.md",
     "examples/order/layout.yaml",
+    "examples/shop/model.yaml",
+    "examples/shop/GLOSSARY.md",
+    "examples/shop/layout.yaml",
+    "README.zh.md",
     "docs/order.svg",
     "docs/shop.svg"
   ],
   "scripts": {
     "test": "node --test",
-    "example": "node src/cli.mjs build examples/order"
+    "example": "node src/cli.mjs build examples/shop examples/order"
   },
   "dependencies": {
     "yaml": "^2.9.1"

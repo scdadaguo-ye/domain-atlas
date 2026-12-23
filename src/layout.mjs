@@ -4,6 +4,7 @@ import { Document, isMap, parseDocument } from 'yaml';
 import { BOX, INK, KINDS, MARK, NOTE, QUAL, RULES, SOFT, kindOf, widthOf, wrap } from './style.mjs';
 import { InputError, guess, parseYaml } from './model.mjs';
 import { Router, hits, merge, segments } from './route.mjs';
+import { languageOf, pick } from './text.mjs';
 
 const EDGE = 20, TOP = 80, TAB = 24, GAP = 40;
 const SECTIONS = ['classes', 'rules', 'contexts', 'aggregates', 'relations', 'choices', 'legend'];
@@ -20,17 +21,17 @@ const middle = r => [r.x + r.w / 2, r.y + r.h / 2];
 export function readLayout(src, file = 'layout.yaml') {
   if (!src?.trim()) return {};
   const { doc, lineOf } = parseYaml(src, file);
-  const layout = doc.toJS() ?? {}, problems = [];
-  if (!isMap(doc.contents)) throw new InputError([`${file}:1 整个文件应该写成「名称: 内容」`]);
-  for (const { key } of doc.contents.items) if (!SECTIONS.includes(key.value)) problems.push(`${file}:${lineOf(key)} 不认识「${key.value}」${guess(String(key.value), SECTIONS)}`);
+  const layout = doc.toJS() ?? {}, problems = [], t = pick(languageOf(src));
+  if (!isMap(doc.contents)) throw new InputError([`${file}:1 ${t('整个文件应该写成「名称: 内容」', 'the file should be written as "name: content"')}`]);
+  for (const { key } of doc.contents.items) if (!SECTIONS.includes(key.value)) problems.push(`${file}:${lineOf(key)} ${t(`不认识「${key.value}」`, `unknown key "${key.value}"`)}${guess(String(key.value), SECTIONS, t)}`);
   for (const part of ['classes', 'rules', 'contexts']) for (const [name, at] of Object.entries(layout[part] ?? {}))
-    for (const k of ['x', 'y']) if (!Number.isFinite(at?.[k])) problems.push(`${file}:${lineOf(doc.getIn([part, name], true))} 「${name}」缺少数字 ${k}`);
+    for (const k of ['x', 'y']) if (!Number.isFinite(at?.[k])) problems.push(`${file}:${lineOf(doc.getIn([part, name], true))} ${t(`「${name}」缺少数字 ${k}`, `"${name}" needs a number for ${k}`)}`);
   if (problems.length) throw new InputError(problems);
   return layout;
 }
 
 const flow = (doc, value) => { const n = doc.createNode(value); n.flow = true; return n; };
-export function layoutYaml(layout) {
+export function layoutYaml(layout, language) {
   const doc = new Document();
   doc.contents = doc.createNode({});
   for (const [part, value] of Object.entries(layout)) {
@@ -44,14 +45,14 @@ export function layoutYaml(layout) {
     }
     doc.set(part, node);
   }
-  doc.commentBefore = ' 位置文件：只管摆在哪，不管内容。删掉某一条，工具就会重新自动摆放它。';
+  doc.commentBefore = pick(language)(' 位置文件：只管摆在哪，不管内容。删掉某一条，工具就会重新自动摆放它。', ' Positions only, no content. Delete an entry and it is placed automatically again.');
   return doc.toString({ lineWidth: 0, flowCollectionPadding: true });
 }
 
 // 把新摆的位置并进已有的 layout.yaml，原有内容和注释不动
-export function mergeLayout(src, fresh) {
+export function mergeLayout(src, fresh, language) {
   const parts = Object.entries(fresh).filter(([, list]) => Object.keys(list).length);
-  if (!src.trim()) return layoutYaml(Object.fromEntries(parts));
+  if (!src.trim()) return layoutYaml(Object.fromEntries(parts), language);
   const doc = parseDocument(src);
   for (const [part, list] of parts) for (const [name, at] of Object.entries(list)) {
     if (!isMap(doc.get(part))) doc.set(part, doc.createNode({}));
@@ -63,13 +64,13 @@ export function mergeLayout(src, fresh) {
 // ---------- 文字内容 ----------
 
 const bare = label => label.replace(/^\//, '');
-export function fieldText(f, options, room, tight) {
+export function fieldText(f, options, room, tight, t = pick('zh')) {
   if (!f.type) return f.label;
   if (!options) return `${f.label} : ${f.type}`;
   const optional = f.type.match(/\s*\[[^\]]*\]$/)?.[0] ?? '';
   const write = list => `${f.label} : ${list}${optional}`;
   const tries = [...(tight ? [] : [write(options.join(' | '))]), write(options.join('|'))];
-  return tries.find(s => widthOf(s, BOX.size) <= room) ?? write('见枚举释义');
+  return tries.find(s => widthOf(s, BOX.size) <= room) ?? write(t('见枚举释义', 'see values'));
 }
 export const enumOf = (f, enums) => enums.find(e => e.name === f.type?.replace(/\s*\[[^\]]*\]$/, ''));
 
@@ -81,9 +82,9 @@ export function ruleLines(rule, room) {
 // ---------- 场景 ----------
 
 export function arrange(model, saved, glossary, { panel = true } = {}) {
-  const at = part => saved[part] ?? {};
+  const at = part => saved[part] ?? {}, t = pick(model.language);
   const notices = [], fresh = { classes: {}, rules: {} }, shapes = [], texts = [];
-  const text = (s, x, y, size, more = {}) => { const t = { tag: 'text', text: s, x, y, size, fill: INK, ...more }; texts.push(t); return t; };
+  const text = (s, x, y, size, more = {}) => { const el = { tag: 'text', text: s, x, y, size, fill: INK, ...more }; texts.push(el); return el; };
   const enums = glossary.sections.flatMap(s => s.terms.filter(t => t.options.length).map(t => ({ name: t.name, section: s.name, options: t.options })));
 
   // 框的大小由内容决定
@@ -92,7 +93,7 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
     const list = f => enumOf(f, enums)?.options.map(o => o.name);
     const tight = f => pin.tight?.includes(bare(f.label));
     const room = (pin.w ?? 340) - 2 * BOX.pad + 4;
-    const lines = c.fields.map(f => fieldText(f, list(f), room, tight(f)));
+    const lines = c.fields.map(f => fieldText(f, list(f), room, tight(f), t));
     const w = pin.w ?? Math.ceil(Math.max(160, widthOf(name, 13) + 32, widthOf(`«${c.kind}»`, 11) + 32, ...lines.map(s => widthOf(s, BOX.size) + 2 * BOX.pad + 4)) / 20) * 20;
     return {
       o: `b${i}`, name: c.name, title: name, kind: c.kind, stereo: c.kind && `«${c.kind}»`, abstract: c.abstract, tint: kindOf(c.kind).tint, isEnum: false,
@@ -112,7 +113,7 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
     notes.push(note);
     b.notes.push(note);
   }
-  for (const part of ['classes', 'rules']) for (const name of Object.keys(at(part))) if (!named.has(name)) notices.push(`layout.yaml 里的「${name}」在模型里没有${guess(name, [...named.keys()])}`);
+  for (const part of ['classes', 'rules']) for (const name of Object.keys(at(part))) if (!named.has(name)) notices.push(t(`layout.yaml 里的「${name}」在模型里没有`, `"${name}" in layout.yaml is not in the model`) + guess(name, [...named.keys()], t));
 
   place(model, boxes, notes, at('contexts'), fresh);
 
@@ -141,7 +142,7 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
   const draw = (svg, more = {}) => shapes.push({ draw: svg, ...more });
   const line = (pts, o, extra = '') => draw(`<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${INK}"${extra}/>`, { o });
   const rect = (r, extra) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" ${extra}/>`;
-  const put = (...a) => { const t = text(...a); shapes.push(t); return t; };
+  const put = (...a) => { const el = text(...a); shapes.push(el); return el; };
   const frame = (c, zone) => {
     const border = `fill="none" stroke="${INK}" stroke-width="1.2"`;
     draw(rect({ x: c.x, y: c.y, w: c.tab, h: TAB }, border), { o: c.o, zone });
@@ -163,23 +164,23 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
   const content = [...contexts, ...boxes, ...notes, ...reach];
   const edge = Math.max(...content.map(right)), legend = drawLegend();
   const wide = Math.max(edge, right(legend ?? { x: 0, w: 0 })), tall = Math.max(...content.map(bottom), legend ? bottom(legend) : 0);
-  const zone = panel ? arrangeEnums(enums, wide + 30, TOP, boxes.length) : null;
+  const zone = panel ? arrangeEnums(enums, wide + 30, TOP, boxes.length, t) : null;
   const left = Math.min(0, Math.floor(Math.min(...content.map(r => r.x))) - 12);
   const rest = [left, 0, wide + EDGE - left, tall + EDGE], view = zone ? [left, 0, right(zone.context) + EDGE - left, Math.max(rest[3], bottom(zone.context) + EDGE)] : rest, side = left + view[2] - EDGE;
   if (zone) zone.context.h = Math.max(zone.context.h, tall - zone.context.y);
 
   shapes.unshift({ draw: `<rect${left ? ` x="${left}"` : ''} width="${view[2]}" height="${view[3]}" fill="#fff"/>`, pull: true, paper: true });
-  put(model.title ?? `${model.name}领域模型`, EDGE, 38, 24, { bold: true });
+  put(model.title, EDGE, 38, 24, { bold: true });
   if (model.subtitle) put(model.subtitle, side, 38, 13, { anchor: 'end', fill: SOFT, pull: true });
   draw(`<line x1="${EDGE}" y1="52" x2="${side}" y2="52" stroke="#bbb"/>`, { pull: true });
 
   for (const a of aggregates) {
     const border = `fill="none" stroke="${SOFT}" stroke-dasharray="6 4"`;
     draw(a.path ? `<path d="${a.path}" ${border}/>` : rect(a, `rx="4" ${border}`));
-    put(`聚合：${a.name}`, a.x + 8, a.y + 15, 11, { fill: SOFT });
+    put(aggregateLabel(a.name, t), a.x + 8, a.y + 15, 11, { fill: SOFT });
   }
   for (const c of contexts) frame(c);
-  for (const t of ties) { line(t.line, t.o, ' stroke-dasharray="5 4"'); if (t.spot) put('{xor}', ...t.spot.at, 11, { anchor: t.spot.anchor, o: t.o }); }
+  for (const x of ties) { line(x.line, x.o, ' stroke-dasharray="5 4"'); if (x.spot) put('{xor}', ...x.spot.at, 11, { anchor: x.spot.anchor, o: x.o }); }
   for (const r of rels) {
     for (const pts of r.drawn) line(pts, r.o, r.kind === '依赖' ? ' stroke-dasharray="5 4"' : r.many && !r.kept ? ' stroke-linecap="square"' : '');
     if (r.mark) draw(r.mark, { o: r.o });
@@ -209,10 +210,10 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
   }
 
   const all = zone ? [...boxes, ...zone.boxes] : boxes;
-  const stereoNames = Object.fromEntries(all.filter(b => b.stereo).map(b => [b.stereo, kindOf(b.kind).name]));
+  const stereoNames = Object.fromEntries(all.filter(b => b.stereo).map(b => [b.stereo, t(kindOf(b.kind).name, undefined)])); // 英文界面直接显示构造型
   return {
     boxes: all, contexts: zone ? [...contexts, zone.context] : contexts, notes, rels, ties, texts, shapes, view, rest: zone && rest,
-    stereoNames, notices, fresh, crowding: crowding(boxes, notes, contexts, aggregates, rels),
+    language: model.language, stereoNames, notices, fresh, crowding: crowding(boxes, notes, contexts, aggregates, rels, t),
   };
 
   // 图例只列图上用到的东西
@@ -225,20 +226,20 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
     const diamond = (p, fill) => `<polygon points="${p.x},${p.y + 8} ${p.x + 8},${p.y + 3} ${p.x + 16},${p.y + 8} ${p.x + 8},${p.y + 13}" fill="${fill}" stroke="${INK}"/>${dash(p.x + 16, p.x + 56, p.y + 8)}`;
     const small = (s, x, y, anchor) => [s, x, y, 9, { anchor }];
     const rows = [
-      [true, '限界上下文', p => rect({ x: p.x, y: p.y - 2, w: 26, h: 8 }, stroke) + rect({ x: p.x, y: p.y + 6, w: 56, h: 12 }, stroke)],
-      [aggregates.length, '聚合边界（单类聚合省略）', p => rect({ x: p.x, y: p.y, w: 56, h: 18 }, `rx="3" fill="none" stroke="${SOFT}" stroke-dasharray="6 4"`)],
-      ...Object.keys(KINDS).filter(k => k !== 'external').map(k => [used.has(k), `«${k}» ${KINDS[k].name}`, swatch(k)]),
-      [kinds.has('关联'), '关联：跨聚合，按 ID 引用', p => dash(p.x, p.x + 56, p.y + 8), p => [small('1', p.x, p.y + 5), small('0..*', p.x + 56, p.y + 5, 'end')]],
-      [kinds.has('组合'), '组合：部分随整体生灭', p => diamond(p, INK)],
-      [kinds.has('聚合'), '聚合：部分可独立存在', p => diamond(p, 'none')],
-      [kinds.has('泛化'), '泛化', p => `<polygon points="${p.x},${p.y + 8} ${p.x + 14},${p.y + 1} ${p.x + 14},${p.y + 15}" ${stroke}/>${dash(p.x + 14, p.x + 56, p.y + 8)}`],
-      [rels.some(r => r.qual), '限定：键 → 至多一个', p => rect({ x: p.x, y: p.y, w: 26, h: 16 }, stroke) + dash(p.x + 26, p.x + 56, p.y + 8), p => [small(':键', p.x + 13, p.y + 12, 'middle')]],
-      [notes.length, '约束；/x 为派生属性', p => `<path d="M${p.x},${p.y}H${p.x + 48}L${p.x + 56},${p.y + 8}V${p.y + 18}H${p.x}Z" fill="${NOTE}" fill-opacity=".12" stroke="${NOTE}"/>`, p => [['{…}', p.x + 4, p.y + 13, 9, {}]]],
+      [true, t('限界上下文', 'Bounded context'), p => rect({ x: p.x, y: p.y - 2, w: 26, h: 8 }, stroke) + rect({ x: p.x, y: p.y + 6, w: 56, h: 12 }, stroke)],
+      [aggregates.length, t('聚合边界（单类聚合省略）', 'Aggregate (not drawn for a single class)'), p => rect({ x: p.x, y: p.y, w: 56, h: 18 }, `rx="3" fill="none" stroke="${SOFT}" stroke-dasharray="6 4"`)],
+      ...Object.keys(KINDS).filter(k => k !== 'external').map(k => [used.has(k), `«${k}» ${t(KINDS[k].name, KINDS[k].note)}`, swatch(k)]),
+      [kinds.has('关联'), t('关联：跨聚合，按 ID 引用', 'Association: across aggregates, by ID'), p => dash(p.x, p.x + 56, p.y + 8), p => [small('1', p.x, p.y + 5), small('0..*', p.x + 56, p.y + 5, 'end')]],
+      [kinds.has('组合'), t('组合：部分随整体生灭', 'Composition: part dies with the whole'), p => diamond(p, INK)],
+      [kinds.has('聚合'), t('聚合：部分可独立存在', 'Aggregation: part can exist alone'), p => diamond(p, 'none')],
+      [kinds.has('泛化'), t('泛化', 'Generalization'), p => `<polygon points="${p.x},${p.y + 8} ${p.x + 14},${p.y + 1} ${p.x + 14},${p.y + 15}" ${stroke}/>${dash(p.x + 14, p.x + 56, p.y + 8)}`],
+      [rels.some(r => r.qual), t('限定：键 → 至多一个', 'Qualifier: key → at most one'), p => rect({ x: p.x, y: p.y, w: 26, h: 16 }, stroke) + dash(p.x + 26, p.x + 56, p.y + 8), p => [small(t(':键', ':key'), p.x + 13, p.y + 12, 'middle')]],
+      [notes.length, t('约束；/x 为派生属性', 'Rules; /x is a derived field'), p => `<path d="M${p.x},${p.y}H${p.x + 48}L${p.x + 56},${p.y + 8}V${p.y + 18}H${p.x}Z" fill="${NOTE}" fill-opacity=".12" stroke="${NOTE}"/>`, p => [['{…}', p.x + 4, p.y + 13, 9, {}]]],
     ].filter(r => r[0]);
     const pin = saved.legend ?? {}, r = { x: pin.x ?? Math.max(...content.map(right)) + 30, y: pin.y ?? TOP, w: pin.w, h: 36 + 28 * rows.length };
     if (!pin.w) r.w = Math.ceil(Math.max(...rows.map(([, name]) => widthOf(name, 12))) / 10) * 10 + 110;
     draw(rect(r, 'fill="none" stroke="#bbb"'), { o: 'legend' });
-    put('图例', r.x + 12, r.y + 22, 13, { bold: true, o: 'legend' });
+    put(t('图例', 'Legend'), r.x + 12, r.y + 22, 13, { bold: true, o: 'legend' });
     rows.forEach(([, name, symbol, labels], i) => {
       const p = { x: r.x + 16, y: r.y + 36 + 28 * i };
       draw(symbol(p), { o: 'legend' });
@@ -252,6 +253,7 @@ export function arrange(model, saved, glossary, { panel = true } = {}) {
 // ---------- 自动摆放 ----------
 
 const HUG = { x: 16, y: 28, w: 32, h: 40 }; // 聚合边界比里面的内容大出多少
+const aggregateLabel = (name, t) => t(`聚合：${name}`, `Aggregate: ${name}`);
 const hug = r => ({ x: r.x - HUG.x, y: r.y - HUG.y, w: r.w + HUG.w, h: r.h + HUG.h });
 const add = (list, n, gap) => list.slice(0, n).reduce((s, v) => s + v + gap, 0);
 
@@ -371,10 +373,11 @@ function reattach(pts, end, box, qual) {
 }
 
 function relate(model, boxes, notes, frames, saved, notices) {
+  const t = pick(model.language);
   const borders = frames.flatMap(f => { const c = [[f.x, f.y], [right(f), f.y], [right(f), bottom(f)], [f.x, bottom(f)], [f.x, f.y]]; return segments(f.tab ? [...c, [f.x, f.y + TAB], [right(f), f.y + TAB]] : c); });
-  const find = name => boxes.find(b => b.name === name), router = new Router([...boxes, ...notes], borders, frames.map(f => f.tab ? { x: f.x, y: f.y, w: f.tab, h: TAB } : { x: f.x + 6, y: f.y + 3, w: widthOf(`聚合：${f.name}`, 11) + 4, h: 16 }));
+  const find = name => boxes.find(b => b.name === name), router = new Router([...boxes, ...notes], borders, frames.map(f => f.tab ? { x: f.x, y: f.y, w: f.tab, h: TAB } : { x: f.x + 6, y: f.y + 3, w: widthOf(aggregateLabel(f.name, t), 11) + 4, h: 16 }));
   const pins = saved.relations ?? {};
-  for (const key of Object.keys(pins)) if (!model.relations.some(r => r.key === key)) notices.push(`layout.yaml 里的关系「${key}」在模型里没有`);
+  for (const key of Object.keys(pins)) if (!model.relations.some(r => r.key === key)) notices.push(t(`layout.yaml 里的关系「${key}」在模型里没有`, `relation "${key}" in layout.yaml is not in the model`));
 
   const rels = model.relations.map((m, i) => ({
     o: `r${i}`, key: m.key, kind: m.kind, label: m.label, group: m.group, many: m.ends.length > 2, pin: pins[m.key] ?? {},
@@ -397,7 +400,7 @@ function relate(model, boxes, notes, frames, saved, notices) {
     }
     const now = r.lines?.flat();
     r.kept = now && r.pin.lines.flat().every((p, i) => near(p[0], now[i][0]) && near(p[1], now[i][1])); // 线没动，记下的文字位置才有效
-    if (!r.lines) notices.push(`「${r.key}」的框挪动了，原来的走线接不上，已自动重走`);
+    if (!r.lines) notices.push(t(`「${r.key}」的框挪动了，原来的走线接不上，已自动重走`, `boxes of "${r.key}" moved, so its saved line no longer fits and was rerouted`));
     else { router.add(r.o, r.lines); if (r.qual) router.addQualifier(r.qual); }
   }
   for (const n of notes) {
@@ -405,7 +408,7 @@ function relate(model, boxes, notes, frames, saved, notices) {
     if (n.wire) router.add(n.o, [n.wire]);
   }
   const distance = r => { const [a, b] = r.ends.map(e => middle(e.box)); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-  for (const r of rels.filter(r => !r.lines).sort((a, b) => distance(a) - distance(b))) autoRoute(r, router, notices);
+  for (const r of rels.filter(r => !r.lines).sort((a, b) => distance(a) - distance(b))) autoRoute(r, router, notices, t);
 
   for (const r of rels) {
     const first = r.ends[0], tip = r.lines[0][0], size = MARK[r.kind];
@@ -429,7 +432,7 @@ function relate(model, boxes, notes, frames, saved, notices) {
   const ties = [];
   for (const [group, pair] of Map.groupBy(rels.filter(r => r.group), r => r.group)) {
     const pin = saved.choices?.[group], line = pin?.line && pair.every(r => r.kept) ? pin.line : tieLine(...pair, [...boxes, ...notes]);
-    if (!line) { notices.push(`「二选一: ${group}」的两条线没有并排的部分，图上没画 {xor}`); continue; }
+    if (!line) { notices.push(t(`「二选一: ${group}」的两条线没有并排的部分，图上没画 {xor}`, `the two lines of "xor: ${group}" never run side by side, so {xor} is not drawn`)); continue; }
     const [a, b] = line;
     ties.push({ o: `x${ties.length}`, label: '{xor}', rels: pair, line, spot: { at: near(a[1], b[1]) ? [(a[0] + b[0]) / 2, a[1] - 8] : [a[0] + 8, (a[1] + b[1]) / 2], anchor: near(a[1], b[1]) ? 'middle' : undefined } });
   }
@@ -447,7 +450,7 @@ function pinQualifier(pin, end) {
   return q;
 }
 
-function autoRoute(r, router, notices) {
+function autoRoute(r, router, notices, t) {
   const [a, ...rest] = r.ends;
   if (rest.length === 1 && rest[0].box === a.box) { // 自己连自己：从底边绕一圈
     const b = a.box, cx = b.x + b.w / 2, y = bottom(b);
@@ -462,7 +465,7 @@ function autoRoute(r, router, notices) {
     if (!found) {
       const p = middle(a.box), q = middle(e.box);
       lines.push([p, [q[0], p[1]], q]);
-      notices.push(`「${r.key}」没找到能走的路，先直连了，挪开挡路的框就好`);
+      notices.push(t(`「${r.key}」没找到能走的路，先直连了，挪开挡路的框就好`, `no free path for "${r.key}", drawn as a direct line; move the boxes in its way`));
       continue;
     }
     if (size && !r.qual) {
@@ -550,11 +553,11 @@ function linkNote(n) {
 
 // ---------- 枚举区 ----------
 
-function arrangeEnums(enums, x, y, offset) {
+function arrangeEnums(enums, x, y, offset, t) {
   if (!enums.length) return null;
   const w = 360, groups = [...Map.groupBy(enums, e => e.section)].map(([name, list]) => ({
     name, list: list.map(e => {
-      const values = e.options.map(o => ({ ...o, lines: wrap(`${o.name}：${o.def}`, w - 2 * BOX.pad + 4, BOX.size) }));
+      const values = e.options.map(o => ({ ...o, lines: wrap(`${o.name}${t('：', ': ')}${o.def}`, w - 2 * BOX.pad + 4, BOX.size) }));
       return { e, values, h: BOX.head + BOX.first + BOX.line * (values.flatMap(v => v.lines).length - 1) + BOX.bottom };
     }),
   }));
@@ -563,7 +566,7 @@ function arrangeEnums(enums, x, y, offset) {
   let sum = 0;
   for (const g of groups) { columns[sum && sum + tall(g) / 2 > total / 2 ? 1 : 0].push(g); sum += tall(g); }
   const boxes = [], headings = [], used = columns.filter(c => c.length);
-  const context = { o: 'cz', name: '枚举释义', x, y, tab: 72, boxes };
+  const name = t('枚举释义', 'Enum values'), context = { o: 'cz', name, x, y, tab: Math.ceil(widthOf(name, 13)) + 20, boxes };
   let low = y;
   used.forEach((column, i) => {
     let cy = y + TAB + 38;
@@ -585,14 +588,14 @@ function arrangeEnums(enums, x, y, offset) {
 
 // ---------- 排版检查 ----------
 
-function crowding(boxes, notes, contexts, aggregates, rels) {
-  const out = [], title = r => r.box ? `「${r.box.name}」的约束` : `「${r.name}」`, solid = [...boxes, ...notes];
-  solid.forEach((a, i) => { for (const b of solid.slice(i + 1)) if (overlaps(a, b)) out.push(`${title(a)}和${title(b)}重叠了`); });
-  contexts.forEach((a, i) => { for (const b of contexts.slice(i + 1)) if (overlaps(a, b)) out.push(`上下文${title(a)}和${title(b)}重叠了`); });
-  for (const a of aggregates) if (!a.path) for (const s of solid) if (!a.members.includes(s.box ?? s) && overlaps(s, a)) out.push(`${title(s)}落进了「聚合：${a.name}」的框，但不是它的成员`);
+function crowding(boxes, notes, contexts, aggregates, rels, t) {
+  const out = [], title = r => r.box ? t(`「${r.box.name}」的约束`, `the rules of "${r.box.name}"`) : t(`「${r.name}」`, `"${r.name}"`), solid = [...boxes, ...notes];
+  solid.forEach((a, i) => { for (const b of solid.slice(i + 1)) if (overlaps(a, b)) out.push(t(`${title(a)}和${title(b)}重叠了`, `${title(a)} overlaps ${title(b)}`)); });
+  contexts.forEach((a, i) => { for (const b of contexts.slice(i + 1)) if (overlaps(a, b)) out.push(t(`上下文${title(a)}和${title(b)}重叠了`, `context ${title(a)} overlaps ${title(b)}`)); });
+  for (const a of aggregates) if (!a.path) for (const s of solid) if (!a.members.includes(s.box ?? s) && overlaps(s, a)) out.push(t(`${title(s)}落进了「聚合：${a.name}」的框，但不是它的成员`, `${title(s)} lies inside the aggregate "${a.name}" but is not a member`));
   for (const r of rels) {
     const own = new Set(r.ends.map(e => e.box));
-    for (const s of solid) if (!own.has(s) && r.lines.some(l => segments(l).some(seg => hits(seg, s, -1)))) out.push(`关系「${r.key}」的线穿过了${title(s)}`);
+    for (const s of solid) if (!own.has(s) && r.lines.some(l => segments(l).some(seg => hits(seg, s, -1)))) out.push(t(`关系「${r.key}」的线穿过了${title(s)}`, `the line of "${r.key}" crosses ${title(s)}`));
   }
   return out;
 }

@@ -2,7 +2,12 @@ const $ = s => document.querySelector(s);
 const models = JSON.parse($('#data').textContent);
 const paper = $('#paper'), detail = $('#detail'), search = $('#search'), tip = $('#tip');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const KINDS = { box: '类', enum: '枚举', field: '字段', value: '枚举值', term: '词条', rel: '关系', context: '限界上下文', multi: '多个含义' };
+const t = (zh, en) => model.language === 'zh' ? zh : en; // 跟着当前模型的语言走
+const kindName = c => ({
+  box: t('类', 'class'), enum: t('枚举', 'enum'), field: t('字段', 'field'), value: t('枚举值', 'enum value'), term: t('词条', 'term'),
+  rel: t('关系', 'relation'), context: t('限界上下文', 'bounded context'), multi: t('多个含义', 'several meanings'),
+})[c.kind];
+const commas = items => items.flatMap((x, i) => [i ? t('、', ', ') : '', x]);
 
 let model, svg, view, current, fitted = true, fromDiagram = false, enumsOff = true; // 枚举区默认收起，点字段就能看到释义
 
@@ -29,6 +34,21 @@ const typeOf = segs => (segs ?? []).map(([text, ref]) => !ref ? (/^\s*\|\s*$/.te
 const tintOf = c => c.tint && `--tint:color-mix(in srgb, ${c.tint[0]} ${c.tint[1] * 100}%, white)`;
 const titleOf = c => c.kind === 'field' ? `${get(c.box).name} · ${c.name}` : c.kind === 'value' ? `${get(c.enum).name} · ${c.name}`
   : c.kind === 'rel' ? c.lit.filter(o => o[0] === 'b').map(o => get(model.owners[o]).name).filter((n, i, all) => all.indexOf(n) === i).join(' — ') : c.name;
+
+// 页面上固定的字，切换到另一种语言的模型时要换
+function setLabels() {
+  document.documentElement.lang = t('zh-CN', 'en');
+  const label = (s, zh, en) => $(s).setAttribute('aria-label', t(zh, en));
+  label('#stage', '领域模型图', 'Domain model diagram');
+  label('.tools', '图的显示', 'Diagram view');
+  label('#out', '缩小', 'Zoom out');
+  label('#in', '放大', 'Zoom in');
+  label('aside', '释义', 'Definitions');
+  label('#models', '切换领域', 'Switch domain');
+  label('#search', '搜索', 'Search');
+  $('#fit').title = t('看全图（快捷键 0）', 'Fit diagram (press 0)');
+  search.placeholder = t('搜概念、字段、枚举值', 'Search concepts, fields, values');
+}
 
 // ---------- 画布：改 viewBox 缩放，任何倍数下都是矢量 ----------
 
@@ -176,8 +196,8 @@ function highlight(key) {
 
 const section = (title, ...kids) => h('section', null, title && h('h2', null, title), ...kids);
 const list = (cls, items) => h('ul', { class: cls }, items.map(i => h('li', null, i)));
-const avoid = term => term?.avoid.length ? h('p', { class: 'quiet' }, '别叫：',
-  term.avoid.flatMap((a, i) => [i ? sep('、') : '', h('s', null, a.word), a.why ? `（${a.why}）` : ''])) : null;
+const avoid = term => term?.avoid.length ? h('p', { class: 'quiet' }, t('别叫：', 'Avoid: '),
+  term.avoid.flatMap((a, i) => [i ? sep(t('、', ', ')) : '', h('s', null, a.word), a.why ? t(`（${a.why}）`, ` (${a.why})`) : ''])) : null;
 const defOf = term => term ? [h('p', null, rich(term.def)), avoid(term)] : [];
 const valueRows = (enumKey, on) => h('dl', { class: 'pairs' }, get(enumKey).values.flatMap(k => [
   h('dt', { class: k === on && 'on' }, k === on ? h('span', { class: tagClass(k) }, get(k).name) : link(k, undefined, tagClass(k))),
@@ -189,92 +209,93 @@ function appearances(key) {
   for (const e of refsOnDiagram(key)) {
     const o = e.closest('[data-o]')?.dataset.o, owner = model.owners[o];
     if (!owner || owner === key || owner === c.box || owner === c.enum) continue;
-    const place = o[0] === 'n' ? '约束' : o[0] === 'r' ? '关系' : '';
+    const place = o[0] === 'n' ? t('约束', 'rules') : o[0] === 'r' ? t('关系', 'relations') : '';
     seen.set(owner, new Set(seen.get(owner)).add(place));
   }
-  return seen.size ? section('图上还出现在', h('p', null, [...seen].flatMap(([k, places], i) =>
-    [i ? '、' : '', link(k, titleOf(get(k))), places.has('') ? '' : `的${[...places].join('和')}`]))) : null;
+  return seen.size ? section(t('图上还出现在', 'Also appears in'), h('p', null, commas([...seen].map(([k, places]) =>
+    [link(k, titleOf(get(k))), places.has('') ? '' : t(`的${[...places].join('和')}`, ` (${[...places].join(', ')})`)])))) : null;
 }
 
 const CARDS = {
   box: c => [
     h('div', { class: 'lead' }, c.term ? defOf(c.term) : c.related
-      ? [h('p', null, link(c.related), '：', rich(get(c.related).term?.def)), h('p', { class: 'quiet' }, `词表没有单独的「${c.name}」，这是最接近的词条。`)]
-      : h('p', { class: 'quiet' }, '词表里没有这个概念的释义。')),
-    c.fields.length && section('字段', h('dl', { class: 'pairs props' }, c.fields.flatMap(k => {
+      ? [h('p', null, link(c.related), t('：', ': '), rich(get(c.related).term?.def)), h('p', { class: 'quiet' }, t(`词表没有单独的「${c.name}」，这是最接近的词条。`, `The glossary has no entry for "${c.name}"; this is the closest one.`))]
+      : h('p', { class: 'quiet' }, t('词表里没有这个概念的释义。', 'The glossary does not define this concept.'))),
+    c.fields.length && section(t('字段', 'Fields'), h('dl', { class: 'pairs props' }, c.fields.flatMap(k => {
       const f = get(k);
       return [h('dt', null, link(k, f.label)), h('dd', null, typeOf(f.type))];
     }))),
-    c.rules.length && section('约束', list('rules', c.rules.map(rich))),
-    c.rels.length && section('关系', list('stack', c.rels.map(k => get(k).say.filter(s => s.some(x => x[1] === c.selfKey)).map(s => h('p', null, rich(s)))))),
-    c.context && h('section', { class: 'where' }, h('h2', null, '所在上下文'), h('p', null, link(c.context))),
+    c.rules.length && section(t('约束', 'Rules'), list('rules', c.rules.map(rich))),
+    c.rels.length && section(t('关系', 'Relations'), list('stack', c.rels.map(k => get(k).say.filter(s => s.some(x => x[1] === c.selfKey)).map(s => h('p', null, rich(s)))))),
+    c.context && h('section', { class: 'where' }, h('h2', null, t('所在上下文', 'Context')), h('p', null, link(c.context))),
   ],
   enum: (c, on) => [
-    (c.term || c.related) && h('div', { class: 'lead' }, c.term ? defOf(c.term) : h('p', { class: 'quiet' }, '相关词条：', link(c.related))),
-    section('取值', valueRows(c.selfKey, on)),
-    c.uses?.length && section('用在', h('p', null, c.uses.flatMap((k, i) => [i ? '、' : '', link(k, titleOf(get(k)))]))),
+    (c.term || c.related) && h('div', { class: 'lead' }, c.term ? defOf(c.term) : h('p', { class: 'quiet' }, t('相关词条：', 'Related: '), link(c.related))),
+    section(t('取值', 'Values'), valueRows(c.selfKey, on)),
+    c.uses?.length && section(t('用在', 'Used by'), h('p', null, commas(c.uses.map(k => link(k, titleOf(get(k))))))),
   ],
   value: c => [
     h('div', { class: 'lead' }, h('p', null, rich(c.def)),
-      c.term && [h('p', null, '词表：', rich(c.term.def)), avoid(c.term)]),
+      c.term && [h('p', null, t('词表：', 'Glossary: '), rich(c.term.def)), avoid(c.term)]),
     ...CARDS.enum({ ...get(c.enum), selfKey: c.enum, term: null, related: null }, c.selfKey),
   ],
   field: c => [
     h('div', { class: 'lead' }, c.term ? defOf(c.term) : h('p', { class: 'quiet' },
-      c.enum ? '取值含义见下。' : '词表没有单独解释这个字段。', c.hint?.length ? ['相关词条：', rich(c.hint)] : '')),
-    c.enum ? section('取值', valueRows(c.enum)) : c.type.length ? section('类型', h('p', null, rich(c.type))) : null,
-    section('属于', h('p', null, link(c.box))),
+      c.enum ? t('取值含义见下。', 'See the values below.') : t('词表没有单独解释这个字段。', 'The glossary does not define this field.'),
+      c.hint?.length ? [t('相关词条：', ' Related: '), rich(c.hint)] : '')),
+    c.enum ? section(t('取值', 'Values'), valueRows(c.enum)) : c.type.length ? section(t('类型', 'Type'), h('p', null, rich(c.type))) : null,
+    section(t('属于', 'Belongs to'), h('p', null, link(c.box))),
   ],
   term: c => [
     h('div', { class: 'lead' }, defOf(c.term)),
-    c.values.length && section('在图上是枚举值', h('dl', { class: 'pairs' }, c.values.flatMap(k =>
+    c.values.length && section(t('在图上是枚举值', 'Enum value on the diagram'), h('dl', { class: 'pairs' }, c.values.flatMap(k =>
       [h('dt', null, link(k, get(get(k).enum).name)), h('dd', null, plain(get(k).def))]))),
-    c.fields.length && section('在图上是字段', h('p', null, c.fields.flatMap((k, i) => [i ? '、' : '', link(k, titleOf(get(k)))]))),
+    c.fields.length && section(t('在图上是字段', 'Field on the diagram'), h('p', null, commas(c.fields.map(k => link(k, titleOf(get(k))))))),
   ],
   multi: c => [
-    h('div', { class: 'lead' }, h('p', null, '这个词在图上有几种含义，这里分不清指哪一个：')),
+    h('div', { class: 'lead' }, h('p', null, t('这个词在图上有几种含义，这里分不清指哪一个：', 'This word has several meanings on the diagram, and it is unclear which one is meant here:'))),
     section('', h('dl', { class: 'pairs' }, c.options.flatMap(k => [h('dt', null, link(k, get(get(k).enum).name)), h('dd', null, rich(get(k).def))]))),
   ],
   rel: c => [
     h('div', { class: 'lead' }, c.say.map(s => h('p', null, rich(s)))),
-    c.ties.length > 0 && section('同时受约束', c.ties.map(t => h('p', null, `${t.label ?? '约束'}：和 `, t.others.map(k => link(k, titleOf(get(k)))), t.label === '{xor}' ? ' 二选一' : ''))),
+    c.ties.length > 0 && section(t('同时受约束', 'Constrained by'), c.ties.map(x => h('p', null, t(`${x.label}：和 `, `${x.label}: either this or `), x.others.map(k => link(k, titleOf(get(k)))), t(' 二选一', '')))),
   ],
   context: c => [
-    section('图上的类', h('p', null, c.boxes.flatMap((k, i) => [i ? '、' : '', link(k)]))),
-    c.terms.length && section('词表', h('p', null, c.terms.flatMap((k, i) => [i ? '、' : '', link(k)]))),
+    section(t('图上的类', 'Classes on the diagram'), h('p', null, commas(c.boxes.map(k => link(k))))),
+    c.terms.length && section(t('词表', 'Glossary'), h('p', null, commas(c.terms.map(k => link(k))))),
   ],
 };
 
 function renderDetail(key) {
   const c = { ...get(key), selfKey: key };
   const stereo = c.stereo ? `${c.stereo} ${(c.stereoName ?? '').replace(/^枚举.*/, '枚举')}` : c.kind === 'rel' ? c.rel
-    : c.kind === 'term' ? `词条 · ${c.term.section}${c.only ? ` · 用于${c.only}` : ''}` : KINDS[c.kind];
+    : c.kind === 'term' ? `${kindName(c)} · ${c.term.section}${c.only ? t(` · 用于${c.only}`, ` · for ${c.only}`) : ''}` : kindName(c);
   const tint = tintOf(c) ?? tintOf(get(c.enum ?? c.box) ?? {});
   const parent = c.kind === 'field' ? c.box : c.kind === 'value' ? c.enum : c.context;
   return [
-    h('nav', { class: 'crumbs', 'aria-label': '位置' }, h('a', { href: urlOf() }, '全部概念'),
+    h('nav', { class: 'crumbs', 'aria-label': t('位置', 'Breadcrumb') }, h('a', { href: urlOf() }, t('全部概念', 'All concepts')),
       parent ? h('span', null, link(parent)) : c.kind === 'term' && h('span', null, c.term.section)),
     h('article', { class: 'card' },
       h('header', { style: tint }, h('span', { class: 'glyph', 'aria-hidden': 'true' }), h('p', null, stereo), h('h1', { class: c.abstract && 'abstract' }, titleOf(c)),
         c.kind === 'rel' && c.label && h('p', null, c.label)),
       ...CARDS[c.kind](c).filter(Boolean),
       appearances(key) ?? ''),
-    c.absent && h('p', { class: 'quiet absent' }, '图上没有出现这个词。'),
+    c.absent && h('p', { class: 'quiet absent' }, t('图上没有出现这个词。', 'This term does not appear on the diagram.')),
   ];
 }
 
 function renderIndex() {
   const row = key => {
     const c = get(key);
-    return h('li', null, link(key, [h('span', { class: c.tint ? 'chip' : 'chip plain', style: tintOf(c) }), c.only ? `${c.name}（${c.only}）` : c.name], c.absent && 'off'));
+    return h('li', null, link(key, [h('span', { class: c.tint ? 'chip' : 'chip plain', style: tintOf(c) }), c.only ? t(`${c.name}（${c.only}）`, `${c.name} (${c.only})`) : c.name], c.absent && 'off'));
   };
   const groups = Map.groupBy(model.issues, i => i.kind);
   return h('div', { class: 'index' },
     h('h1', null, model.name),
     h('p', null, model.intro),
     model.sections.map(s => [h('h2', null, s.name), h('ul', null, s.terms.map(row))]),
-    model.extra.length > 0 && [h('h2', null, '图上有、词表没有单列'), h('ul', null, model.extra.map(row))],
-    groups.size > 0 && [h('h2', null, `图和词表对不上的地方（${model.issues.length}）`), h('dl', { class: 'pairs' }, [...groups].flatMap(([kind, items]) =>
+    model.extra.length > 0 && [h('h2', null, t('图上有、词表没有单列', 'On the diagram, not in the glossary')), h('ul', null, model.extra.map(row))],
+    groups.size > 0 && [h('h2', null, t(`图和词表对不上的地方（${model.issues.length}）`, `Mismatches between diagram and glossary (${model.issues.length})`)), h('dl', { class: 'pairs' }, [...groups].flatMap(([kind, items]) =>
       [h('dt', null, kind), h('dd', null, items.map(i => h('p', null, i.ref ? link(i.ref, i.text) : i.text)))]))]);
 }
 
@@ -292,7 +313,7 @@ function find(q) {
   return scored.sort((a, b) => a[0] - b[0]).slice(0, 60);
 }
 const summary = c => plain(c.term?.def ?? c.def) || (c.related ? plain(get(c.related).term?.def) : '')
-  || (c.enum ?? (c.kind === 'enum' && c) ? (c.values ?? get(c.enum).values).map(k => get(k).name).join('、') : plain(c.type));
+  || (c.enum ?? (c.kind === 'enum' && c) ? (c.values ?? get(c.enum).values).map(k => get(k).name).join(t('、', ', ')) : plain(c.type));
 
 function renderPanel() {
   const q = search.value;
@@ -301,10 +322,10 @@ function renderPanel() {
 }
 function renderFound(q) {
   const found = find(q);
-  $('#status').textContent = `找到 ${found.length} 个`;
-  if (!found.length) return h('p', { class: 'quiet' }, `没有找到「${q.trim()}」。图和词表里都没有这个词。`);
+  $('#status').textContent = t(`找到 ${found.length} 个`, `${found.length} found`);
+  if (!found.length) return h('p', { class: 'quiet' }, t(`没有找到「${q.trim()}」。图和词表里都没有这个词。`, `No match for "${q.trim()}" on the diagram or in the glossary.`));
   return h('ul', { class: 'found' }, found.map(([, key, c, banned]) => h('li', null, h('a', { href: urlOf(key) },
-    h('b', null, titleOf(c)), h('small', null, banned ? `不叫「${banned}」` : KINDS[c.kind]), h('p', null, summary(c))))));
+    h('b', null, titleOf(c)), h('small', null, banned ? t(`不叫「${banned}」`, `not "${banned}"`) : kindName(c)), h('p', null, summary(c))))));
 }
 
 // ---------- 悬停释义 ----------
@@ -319,12 +340,12 @@ function hideTip() {
 function tipBody(key) {
   const c = get(key);
   const lines = c.kind === 'rel' ? c.say.map(s => h('p', null, plain(s)))
-    : c.kind === 'multi' ? c.options.map(k => h('p', null, `${get(get(k).enum).name}：${plain(get(k).def)}`))
+    : c.kind === 'multi' ? c.options.map(k => h('p', null, `${get(get(k).enum).name}${t('：', ': ')}${plain(get(k).def)}`))
     : [plain(c.def ?? c.term?.def) && h('p', null, plain(c.def ?? c.term?.def)),
       (c.kind === 'enum' || (c.kind === 'field' && c.enum)) && h('dl', { class: 'pairs' }, get(c.enum ?? key).values.flatMap(k => [h('dt', null, h('span', { class: tagClass(k) }, get(k).name)), h('dd', null, plain(get(k).def))]))];
   const body = lines.filter(Boolean);
-  if (!body.length && c.related) body.push(h('p', null, `${get(c.related).name}：${plain(get(c.related).term?.def)}`));
-  return body.length && [h('b', null, titleOf(c)), h('small', null, c.stereoName?.replace(/（.*/, '') ?? KINDS[c.kind]), ...body];
+  if (!body.length && c.related) body.push(h('p', null, `${get(c.related).name}${t('：', ': ')}${plain(get(c.related).term?.def)}`));
+  return body.length && [h('b', null, titleOf(c)), h('small', null, c.stereoName?.replace(/（.*/, '') ?? (c.stereo?.replace(/[«»]/g, '') || kindName(c))), ...body];
 }
 function showTip(target, key) {
   const body = tipBody(key);
@@ -332,10 +353,10 @@ function showTip(target, key) {
   tip.replaceChildren(...body);
   tip.hidden = false;
   tip.scrollTop = 0;
-  const t = target.getBoundingClientRect(), r = tip.getBoundingClientRect();
-  const below = t.bottom + 6 + r.height < innerHeight;
-  tip.style.left = `${Math.max(8, Math.min(innerWidth - r.width - 8, t.left))}px`;
-  tip.style.top = `${below ? t.bottom + 6 : Math.max(8, t.top - r.height - 6)}px`;
+  const at = target.getBoundingClientRect(), r = tip.getBoundingClientRect();
+  const below = at.bottom + 6 + r.height < innerHeight;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - r.width - 8, at.left))}px`;
+  tip.style.top = `${below ? at.bottom + 6 : Math.max(8, at.top - r.height - 6)}px`;
 }
 document.addEventListener('pointerover', e => {
   if (e.pointerType === 'touch' || pointers.size) return;
@@ -362,7 +383,8 @@ function open(next) {
   paper.innerHTML = model.svg;
   svg = paper.firstElementChild;
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `${model.name}领域模型图。图上的概念都能在右侧面板里查到。`);
+  svg.setAttribute('aria-label', t(`${model.name}领域模型图。图上的概念都能在右侧面板里查到。`, `${model.name} domain model. Every concept on it can be looked up in the side panel.`));
+  setLabels();
   svg.querySelectorAll('[data-pull]').forEach(e => { e.dataset.pull = e.getAttribute(PULLED[e.tagName]); });
   coverWords();
   $('#models').value = model.id;
@@ -378,7 +400,7 @@ function setEnums(off) {
     const was = +e.dataset.pull;
     e.setAttribute(PULLED[e.tagName], off && model.rest ? was - (model.view[2] - model.rest[2]) : was);
   });
-  $('#enums').textContent = off ? '展开枚举释义' : '收起枚举释义';
+  $('#enums').textContent = off ? t('展开枚举释义', 'Show enum values') : t('收起枚举释义', 'Hide enum values');
 }
 function route() {
   hideTip();
@@ -389,7 +411,7 @@ function route() {
   current = key && get(key) ? key : undefined;
   search.value = '';
   renderPanel();
-  document.title = `${current ? `${titleOf(get(current))} · ` : ''}${model.name} · 领域图谱`;
+  document.title = `${current ? `${titleOf(get(current))} · ` : ''}${model.name} · ${t('领域图谱', 'Domain Atlas')}`;
   const area = highlight(current);
   if (area && !fromDiagram) {
     const all = frame(whole());

@@ -1,5 +1,6 @@
 // 场景 → SVG 文本。给网页用的带标记和透明点击区；导出用的干干净净。
 import { FONT } from './style.mjs';
+import { pick } from './text.mjs';
 
 export const escape = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -11,9 +12,11 @@ const open = (view, more = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewB
 
 export function exportSvg(scene, model) {
   const id = (model.id ?? model.name).replace(/[^\w-]/g, '') || 'domain-model';
-  const about = `${model.name}：${model.contexts.map(c => c.name).join('、')}，共 ${model.classes.length} 个类、${model.relations.length} 条关系。`;
+  const t = pick(model.language), names = model.contexts.map(c => c.name);
+  const about = t(`${model.name}：${names.join('、')}，共 ${model.classes.length} 个类、${model.relations.length} 条关系。`,
+    `${model.name}: ${names.join(', ')}. ${model.classes.length} classes, ${model.relations.length} relations.`);
   return open(scene.view, ` role="img" aria-labelledby="${id}-title ${id}-desc"`)
-    + `<title id="${id}-title">${escape(model.title ?? `${model.name}领域模型`)}</title><desc id="${id}-desc">${escape(about)}</desc>\n`
+    + `<title id="${id}-title">${escape(model.title)}</title><desc id="${id}-desc">${escape(about)}</desc>\n`
     + scene.shapes.map(s => s.draw ?? textTag(s)).join('\n') + '\n</svg>\n';
 }
 

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../schema/model.schema.json
+name: Shop
+contexts:
+  Ordering (core):
+    Order:
+      kind: aggregate root
+      fields:
+        number: String
+        status: OrderStatus       # an enum name; values and meanings live in the glossary
+        /total: Money             # a leading / means it is derived from other data
+      rules:
+        - Has at least one OrderLine
+        - Cannot change once Closed
+    OrderLine:
+      kind: entity
+      aggregate: Order            # the aggregate root it belongs to
+      fields:
+        product: ProductId
+        quantity: int
+    ShippingAddress:
+      kind: value object
+      aggregate: Order
+      fields:
+        city: String
+        street: String
+  After-sales (supporting):
+    Refund:
+      kind: aggregate root
+      fields:
+        reason: RefundReason
+        status: RefundStatus
+      rules:
+        - Only possible while Order status = Paid
+        - One Requested refund per Order at a time
+    RefundIssued:
+      kind: domain event
+      fields:
+        issuedAt: Instant
+  External systems:
+    PaymentGateway:
+      kind: external
+      fields:
+        transactionId: String
+
+relations:
+  - { composition: [Order, OrderLine], multiplicity: [1, 1..*] }
+  - { composition: [Order, ShippingAddress], multiplicity: [1, 1] }
+  - { association: [Order, Refund], multiplicity: [1, 0..*], label: requests }
+  - { dependency: [RefundIssued, Refund], label: publishes }
+  - { dependency: [PaymentGateway, Refund], label: pays back }

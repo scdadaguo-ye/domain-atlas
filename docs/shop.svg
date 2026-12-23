@@ -1,49 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 354" font-family="PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-labelledby="shop-title shop-desc"><title id="shop-title">Shop domain model</title><desc id="shop-desc">Shop：Ordering，共 2 个类、1 条关系。</desc>
-<rect width="894" height="354" fill="#fff"/>
-<rect x="554" y="80" width="320" height="232" fill="none" stroke="#bbb"/>
-<text x="566" y="102" font-size="13" font-weight="bold" fill="#222">图例</text>
-<rect x="570" y="114" width="26" height="8" fill="none" stroke="#222"/><rect x="570" y="122" width="56" height="12" fill="none" stroke="#222"/>
-<text x="640" y="128" font-size="12" fill="#222">限界上下文</text>
-<rect x="570" y="144" width="56" height="18" rx="3" fill="none" stroke="#777" stroke-dasharray="6 4"/>
-<text x="640" y="156" font-size="12" fill="#222">聚合边界（单类聚合省略）</text>
-<rect x="570" y="172" width="56" height="18" fill="#e0a000" fill-opacity="0.35" stroke="#222"/>
-<text x="640" y="184" font-size="12" fill="#222">«aggregate root» 聚合根</text>
-<rect x="570" y="200" width="56" height="18" fill="#2a9d5c" fill-opacity="0.22" stroke="#222"/>
-<text x="640" y="212" font-size="12" fill="#222">«entity» 实体（有标识）</text>
-<rect x="570" y="228" width="56" height="18" fill="#777" fill-opacity="0.06" stroke="#222"/>
-<text x="640" y="240" font-size="12" fill="#222">«enumeration» 枚举（点字段看取值）</text>
-<polygon points="570,264 578,259 586,264 578,269" fill="#222" stroke="#222"/><line x1="586" y1="264" x2="626" y2="264" stroke="#222"/>
-<text x="640" y="268" font-size="12" fill="#222">组合：部分随整体生灭</text>
-<path d="M570,284H618L626,292V302H570Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
-<text x="574" y="297" font-size="9" fill="#222">{…}</text>
-<text x="640" y="296" font-size="12" fill="#222">约束；/x 为派生属性</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-59 0 1263 764" font-family="PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-labelledby="shop-title shop-desc"><title id="shop-title">Shop domain model</title><desc id="shop-desc">Shop: Ordering (core), After-sales (supporting), External systems. 6 classes, 5 relations.</desc>
+<rect x="-59" width="1263" height="764" fill="#fff"/>
+<rect x="834" y="80" width="350" height="316" fill="none" stroke="#bbb"/>
+<text x="846" y="102" font-size="13" font-weight="bold" fill="#222">Legend</text>
+<rect x="850" y="114" width="26" height="8" fill="none" stroke="#222"/><rect x="850" y="122" width="56" height="12" fill="none" stroke="#222"/>
+<text x="920" y="128" font-size="12" fill="#222">Bounded context</text>
+<rect x="850" y="144" width="56" height="18" rx="3" fill="none" stroke="#777" stroke-dasharray="6 4"/>
+<text x="920" y="156" font-size="12" fill="#222">Aggregate (not drawn for a single class)</text>
+<rect x="850" y="172" width="56" height="18" fill="#e0a000" fill-opacity="0.35" stroke="#222"/>
+<text x="920" y="184" font-size="12" fill="#222">«aggregate root» changed as one unit</text>
+<rect x="850" y="200" width="56" height="18" fill="#2a9d5c" fill-opacity="0.22" stroke="#222"/>
+<text x="920" y="212" font-size="12" fill="#222">«entity» has an identity</text>
+<rect x="850" y="228" width="56" height="18" fill="#2a6fdb" fill-opacity="0.18" stroke="#222"/>
+<text x="920" y="240" font-size="12" fill="#222">«value object» immutable</text>
+<rect x="850" y="256" width="56" height="18" fill="#d9480f" fill-opacity="0.16" stroke="#222"/>
+<text x="920" y="268" font-size="12" fill="#222">«domain event» something that happened</text>
+<rect x="850" y="284" width="56" height="18" fill="#777" fill-opacity="0.06" stroke="#222"/>
+<text x="920" y="296" font-size="12" fill="#222">«enumeration» click a field for its values</text>
+<line x1="850" y1="320" x2="906" y2="320" stroke="#222"/>
+<text x="850" y="317" font-size="9" fill="#222">1</text>
+<text x="906" y="317" font-size="9" text-anchor="end" fill="#222">0..*</text>
+<text x="920" y="324" font-size="12" fill="#222">Association: across aggregates, by ID</text>
+<polygon points="850,348 858,343 866,348 858,353" fill="#222" stroke="#222"/><line x1="866" y1="348" x2="906" y2="348" stroke="#222"/>
+<text x="920" y="352" font-size="12" fill="#222">Composition: part dies with the whole</text>
+<path d="M850,368H898L906,376V386H850Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<text x="854" y="381" font-size="9" fill="#222">{…}</text>
+<text x="920" y="380" font-size="12" fill="#222">Rules; /x is a derived field</text>
 <text x="20" y="38" font-size="24" font-weight="bold" fill="#222">Shop domain model</text>
-<line x1="20" y1="52" x2="874" y2="52" stroke="#bbb"/>
-<rect x="36" y="120" width="472" height="198" rx="4" fill="none" stroke="#777" stroke-dasharray="6 4"/>
-<text x="44" y="135" font-size="11" fill="#777">聚合：Order</text>
-<rect x="20" y="80" width="73" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
-<rect x="20" y="104" width="504" height="230" fill="none" stroke="#222" stroke-width="1.2"/>
-<text x="30" y="97" font-size="13" font-weight="bold" fill="#222">Ordering</text>
-<polyline points="248,191 332,191" fill="none" stroke="#222"/>
-<polygon points="232,191 240,196 248,191 240,186" fill="#222" stroke="#222"/>
-<text x="326" y="185" font-size="11" text-anchor="end" fill="#222">1..*</text>
-<polyline points="142,252 142,276" fill="none" stroke="#777" stroke-dasharray="2 3"/>
-<path d="M52,276H222L232,286V306H52Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
-<path d="M222,276V286H232" fill="none" stroke="#e0a000"/>
-<text x="58" y="294" font-size="11.5" fill="#222">{Cannot change once Closed}</text>
-<rect x="52" y="148" width="180" height="40" fill="#e0a000" fill-opacity="0.35"/>
-<rect x="52" y="148" width="180" height="104" fill="none" stroke="#222"/>
-<line x1="52" y1="188" x2="232" y2="188" stroke="#222"/>
-<text x="142" y="163" font-size="11" text-anchor="middle" fill="#222">«aggregate root»</text>
-<text x="142" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">Order</text>
+<line x1="20" y1="52" x2="1184" y2="52" stroke="#bbb"/>
+<rect x="36" y="120" width="752" height="214" rx="4" fill="none" stroke="#777" stroke-dasharray="6 4"/>
+<text x="44" y="135" font-size="11" fill="#777">Aggregate: Order</text>
+<rect x="20" y="80" width="113" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="20" y="104" width="784" height="246" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="30" y="97" font-size="13" font-weight="bold" fill="#222">Ordering (core)</text>
+<rect x="20" y="410" width="167" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="20" y="434" width="332" height="310" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="30" y="427" font-size="13" font-weight="bold" fill="#222">After-sales (supporting)</text>
+<rect x="484" y="410" width="124" height="24" fill="none" stroke="#222" stroke-width="1.2"/>
+<rect x="484" y="434" width="192" height="100" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="494" y="427" font-size="13" font-weight="bold" fill="#222">External systems</text>
+<polyline points="268,191 352,191" fill="none" stroke="#222"/>
+<polygon points="252,191 260,196 268,191 260,186" fill="#222" stroke="#222"/>
+<text x="346" y="185" font-size="11" text-anchor="end" fill="#222">1..*</text>
+<polyline points="224,132 224,130 644,130 644,148" fill="none" stroke="#222"/>
+<polygon points="224,148 229,140 224,132 219,140" fill="#222" stroke="#222"/>
+<text x="650" y="140" font-size="11" fill="#222">1</text>
+<polyline points="252,224 282,224 282,450" fill="none" stroke="#222"/>
+<text x="258" y="218" font-size="11" fill="#222">1</text>
+<text x="288" y="442" font-size="11" fill="#222">0..*</text>
+<text x="290" y="296" font-size="11" fill="#222">requests</text>
+<polyline points="36,517 10,517 10,694 36,694" fill="none" stroke="#222" stroke-dasharray="5 4"/>
+<polyline points="26,689 36,694 26,699" fill="none" stroke="#222"/>
+<text x="2" y="610" font-size="11" text-anchor="end" fill="#222">publishes</text>
+<polyline points="336,484 500,484" fill="none" stroke="#222" stroke-dasharray="5 4"/>
+<polyline points="490,479 500,484 490,489" fill="none" stroke="#222"/>
+<text x="418" y="500" font-size="11" text-anchor="middle" fill="#222">pays back</text>
+<polyline points="152,252 152,276" fill="none" stroke="#777" stroke-dasharray="2 3"/>
+<path d="M52,276H242L252,286V322H52Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<path d="M242,276V286H252" fill="none" stroke="#e0a000"/>
+<text x="58" y="294" font-size="11.5" fill="#222">{Has at least one OrderLine}</text>
+<text x="58" y="310" font-size="11.5" fill="#222">{Cannot change once Closed}</text>
+<polyline points="186,536 186,560" fill="none" stroke="#777" stroke-dasharray="2 3"/>
+<path d="M36,560H326L336,570V606H36Z" fill="#e0a000" fill-opacity=".12" stroke="#e0a000"/>
+<path d="M326,560V570H336" fill="none" stroke="#e0a000"/>
+<text x="42" y="578" font-size="11.5" fill="#222">{Only possible while Order status = Paid}</text>
+<text x="42" y="594" font-size="11.5" fill="#222">{One Requested refund per Order at a time}</text>
+<rect x="52" y="148" width="200" height="40" fill="#e0a000" fill-opacity="0.35"/>
+<rect x="52" y="148" width="200" height="104" fill="none" stroke="#222"/>
+<line x1="52" y1="188" x2="252" y2="188" stroke="#222"/>
+<text x="152" y="163" font-size="11" text-anchor="middle" fill="#222">«aggregate root»</text>
+<text x="152" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">Order</text>
 <text x="60" y="204" font-size="12" fill="#222">number : String</text>
-<text x="60" y="222" font-size="12" fill="#222">status : Open | Paid | Closed</text>
+<text x="60" y="222" font-size="12" fill="#222">status : Unpaid | Paid | Closed</text>
 <text x="60" y="240" font-size="12" fill="#222">/total : Money</text>
-<rect x="332" y="148" width="160" height="40" fill="#2a9d5c" fill-opacity="0.22"/>
-<rect x="332" y="148" width="160" height="86" fill="none" stroke="#222"/>
-<line x1="332" y1="188" x2="492" y2="188" stroke="#222"/>
-<text x="412" y="163" font-size="11" text-anchor="middle" fill="#222">«entity»</text>
-<text x="412" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">OrderLine</text>
-<text x="340" y="204" font-size="12" fill="#222">product : ProductId</text>
-<text x="340" y="222" font-size="12" fill="#222">quantity : int</text>
+<rect x="352" y="148" width="160" height="40" fill="#2a9d5c" fill-opacity="0.22"/>
+<rect x="352" y="148" width="160" height="86" fill="none" stroke="#222"/>
+<line x1="352" y1="188" x2="512" y2="188" stroke="#222"/>
+<text x="432" y="163" font-size="11" text-anchor="middle" fill="#222">«entity»</text>
+<text x="432" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">OrderLine</text>
+<text x="360" y="204" font-size="12" fill="#222">product : ProductId</text>
+<text x="360" y="222" font-size="12" fill="#222">quantity : int</text>
+<rect x="612" y="148" width="160" height="40" fill="#2a6fdb" fill-opacity="0.18"/>
+<rect x="612" y="148" width="160" height="86" fill="none" stroke="#222"/>
+<line x1="612" y1="188" x2="772" y2="188" stroke="#222"/>
+<text x="692" y="163" font-size="11" text-anchor="middle" fill="#222">«value object»</text>
+<text x="692" y="180" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">ShippingAddress</text>
+<text x="620" y="204" font-size="12" fill="#222">city : String</text>
+<text x="620" y="222" font-size="12" fill="#222">street : String</text>
+<rect x="36" y="450" width="300" height="40" fill="#e0a000" fill-opacity="0.35"/>
+<rect x="36" y="450" width="300" height="86" fill="none" stroke="#222"/>
+<line x1="36" y1="490" x2="336" y2="490" stroke="#222"/>
+<text x="186" y="465" font-size="11" text-anchor="middle" fill="#222">«aggregate root»</text>
+<text x="186" y="482" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">Refund</text>
+<text x="44" y="506" font-size="12" fill="#222">reason : Defective | WrongItem | ChangedMind</text>
+<text x="44" y="524" font-size="12" fill="#222">status : Requested | Refunded | Closed</text>
+<rect x="36" y="660" width="160" height="40" fill="#d9480f" fill-opacity="0.16"/>
+<rect x="36" y="660" width="160" height="68" fill="none" stroke="#222"/>
+<line x1="36" y1="700" x2="196" y2="700" stroke="#222"/>
+<text x="116" y="675" font-size="11" text-anchor="middle" fill="#222">«domain event»</text>
+<text x="116" y="692" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">RefundIssued</text>
+<text x="44" y="716" font-size="12" fill="#222">issuedAt : Instant</text>
+<rect x="500" y="450" width="160" height="40" fill="#777" fill-opacity="0.1"/>
+<rect x="500" y="450" width="160" height="68" fill="none" stroke="#222"/>
+<line x1="500" y1="490" x2="660" y2="490" stroke="#222"/>
+<text x="580" y="465" font-size="11" text-anchor="middle" fill="#222">«external»</text>
+<text x="580" y="482" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">PaymentGateway</text>
+<text x="508" y="506" font-size="12" fill="#222">transactionId : String</text>
 </svg>

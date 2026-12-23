@@ -1,129 +1,135 @@
-# 格式说明
+# Format reference
 
-一个领域一个目录，里面最多三个文件：
+[中文](format.zh.md) | English
 
-| 文件 | 写什么 | 谁来写 |
+One directory per domain, with up to three files:
+
+| File | Contains | Written by |
 |---|---|---|
-| `model.yaml` | 类、字段、约束、关系 | 人或 AI |
-| `GLOSSARY.md` | 每个概念的定义、禁用叫法、枚举取值的释义 | 人或 AI |
-| `layout.yaml` | 每个框摆在哪 | 工具自动生成，想调位置时再改 |
+| `model.yaml` | Classes, fields, rules, relations | You or an agent |
+| `GLOSSARY.md` | Definitions, names to avoid, meanings of enum values | You or an agent |
+| `layout.yaml` | Where each box goes | The tool; edit it only to move things |
 
 ## model.yaml
 
 ```yaml
-name: 订单
+name: Shop
 contexts:
-  订单（核心域）:              # 限界上下文；括号前的名字和词表分组同名时会自动关联
-    订单:
+  Ordering (core):                # bounded context; linked to the glossary section named "Ordering"
+    Order:
       kind: aggregate root
       fields:
-        订单号: String
-        状态: 订单状态          # 写枚举名，取值从词表里取
-        /总金额: Money          # / 开头表示由别的数据算出来
-        备注: String [0..1]     # 末尾 [0..1] 表示可以没有
+        number: String
+        status: OrderStatus       # an enum name; its values come from the glossary
+        /total: Money             # a leading / means derived from other data
+        remark: String [0..1]     # a trailing [0..1] means optional
       rules:
-        - 已关闭后不能再改      # 一条约束一句话，不用写花括号
-    订单行:
+        - Cannot change once Closed   # one sentence per rule, no curly braces
+    OrderLine:
       kind: entity
-      aggregate: 订单           # 属于哪个聚合根，写在成员上
+      aggregate: Order            # the aggregate root it belongs to; goes on the member
 relations:
-  - { 组合: [订单, 订单行], 基数: [1, 1..*] }
+  - { composition: [Order, OrderLine], multiplicity: [1, 1..*] }
 ```
 
-完整例子：[model.yaml](../../../examples/order/model.yaml)、[GLOSSARY.md](../../../examples/order/GLOSSARY.md)。
+Full example: [model.yaml](../../../examples/shop/model.yaml), [GLOSSARY.md](../../../examples/shop/GLOSSARY.md).
 
-### 最外层
+### Top level
 
-| 写法 | 含义 |
+| Key | Meaning |
 |---|---|
-| `name` | 领域名称，必填 |
-| `contexts` | 限界上下文，必填 |
-| `relations` | 关系 |
-| `id` | 输出文件名，默认用目录名 |
-| `title`、`subtitle` | 图上的大标题、右上角小字 |
-| `glossary` | 词表路径，默认是同目录的 `GLOSSARY.md` |
+| `name` | Name of the domain, required |
+| `contexts` | Bounded contexts, required |
+| `relations` | Relations |
+| `language` | `en` or `zh`: language of the legend, web page and messages. Default: `zh` if the file contains Chinese, otherwise `en` |
+| `id` | Output file name, default: directory name |
+| `title`, `subtitle` | Heading, and the small text at the top right |
+| `glossary` | Path to the glossary, default: `GLOSSARY.md` in the same directory |
 
-### kind 可以写什么
+### Values of `kind`
 
-`aggregate root` 聚合根、`entity` 实体、`value object` 值对象、`domain event` 领域事件、`domain service` 领域服务、`read model` 读模型、`external` 外部系统。
+`aggregate root`, `entity`, `value object`, `domain event`, `domain service`, `read model`, `external`.
 
-泛化出来的子类可以不写。抽象类另加一行 `abstract: true`。枚举不是类，写在词表里。
+Subclasses in a generalization can leave it out. Add `abstract: true` for an abstract class. Enums are not classes; define them in the glossary.
 
-### 关系
+### Relations
 
-| 写法 | 含义 | 第一个类是 |
+| Key | Meaning | First class is |
 |---|---|---|
-| `关联: [甲, 乙]` | 按 ID 引用 | 任意一端 |
-| `组合: [整体, 部分]` | 部分随整体生灭 | 整体 |
-| `聚合: [整体, 部分]` | 部分可独立存在 | 整体 |
-| `泛化: [父类, 子类, 子类]` | 子类是一种父类 | 父类 |
-| `依赖: [目标, 来源, 来源]` | 箭头指向目标 | 目标 |
+| `association: [A, B]` | Reference by ID | either end |
+| `composition: [whole, part]` | The part lives and dies with the whole | the whole |
+| `aggregation: [whole, part]` | The part can exist on its own | the whole |
+| `generalization: [parent, child, child]` | Each child is a kind of parent | the parent |
+| `dependency: [target, source, source]` | The arrow points at the target | the target |
 
-领域事件：`{ 依赖: [已退款事件, 退款], 名称: 发布 }`，箭头从发布它的聚合指向事件；事件里引用了谁不用再连线。
+For a domain event write `{ dependency: [RefundIssued, Refund], label: publishes }`: the arrow goes from the aggregate that publishes it to the event. Do not draw lines to things the event merely refers to.
 
-每条关系还可以加：
+Each relation can also have:
 
-- `基数: [1, 0..*]`：和类一一对应；不想写的一端用 `null`。后面可以空格接角色名，如 `0..1 /待审核退款`。
-- `名称: 申请`：写在线旁边。
-- `限定: 商品编号`：第一个类按这个键找到唯一的对方。
-- `二选一: 归属`：两条关系写同一个名字，表示只能成立一条，图上画 `{xor}`。
+- `multiplicity: [1, 0..*]`: one entry per class; use `null` to leave one out. A role name can follow after a space, e.g. `0..1 /open refund`.
+- `label: requests`: shown next to the line.
+- `qualifier: productId`: the key by which the first class finds exactly one of the other.
+- `xor: owner`: put the same name on two relations to say that only one of them can hold; drawn as `{xor}`.
+
+The Chinese keywords (`组合`, `基数`, …) work too, in any file.
 
 ## GLOSSARY.md
 
 ```md
-# 订单
+# Shop
 
-一两句话说明这个领域管什么。
+One or two sentences on what this domain covers.
 
-## 订单
+## Ordering
 
-**订单**：
-客户的一次购买。
-_Avoid_: 购买单据, 交易单（内部旧称）
+**Order**:
+One purchase made by a customer.
+_Avoid_: purchase slip, deal (old internal name)
 
-**订单状态**：
-订单走到了哪一步。
-- 待支付：已下单，还没付款
-- 已支付：钱已到账
+**OrderStatus**:
+How far the Order has progressed.
+- Unpaid: placed, not paid yet
+- Paid: money received
 ```
 
-- 名称后面、取值和释义之间都用**中文冒号**。
-- 词条下面列了 `- 取值：释义`，它就是枚举。
-- `_Avoid_` 是不该用的叫法，用英文逗号加空格隔开。搜索旧叫法会指向正确的词；三个字以上的，图上任何文字里出现都会提示（两个字的太容易误报，只供搜索和查看，要自己留意）。
-- 一个词只在某个类里有特定含义时，写成 `**关闭**（退款）：`。
+- The colon goes after the closing `**`. The full-width colon `：` works as well.
+- A term followed by `- value: meaning` lines is an enum, so do not put other `- x: y` lists under a term.
+- `_Avoid_` lists names not to use, separated by commas. Searching for one leads to the right term, and using one on the diagram is reported if it has three or more characters.
+- If a word has a special meaning for one class only, write `**Closed** (Refund):`.
+- Terms are matched as whole words with the same capitalisation; a plural `s` or `es` is fine. So write `Order` where you mean the class, and it becomes a link.
 
 ## layout.yaml
 
-不用手写。第一次生成时自动摆好并存下来，以后不会乱跑。想调位置就改数字：
+No need to write this by hand. The first build places everything and saves the positions, and they stay put after that. To move something, change the numbers:
 
 ```yaml
 classes:
-  订单: { x: 40, y: 140 }          # 框的左上角；可以加 w 固定宽度
+  Order: { x: 40, y: 140 }          # top left corner; add w to fix the width
 rules:
-  订单: { x: 40, y: 280, w: 220 }  # 约束便签
+  Order: { x: 40, y: 280, w: 220 }  # the note with the rules
 ```
 
-框的高度、上下文的边框、连线都是算出来的。删掉某一条，那个框就会重新自动摆放。
+Box heights, context borders and lines are computed. Delete an entry to have that box placed again.
 
-还可以按需加这些（一般用不到）：
+Rarely needed:
 
-| 写法 | 作用 |
+| Entry | Effect |
 |---|---|
-| `classes` 里加 `tight: [状态]` | 枚举取值之间不留空格，省宽度 |
-| `contexts: { 上下文名: { x, y, w, h } }` | 固定上下文边框 |
-| `relations: { 甲—乙: { lines: [[[x, y], [x, y]]] } }` | 固定某条线怎么走 |
-| `legend: false` | 不画图例；写 `{ x, y }` 则固定位置 |
+| `tight: [status]` inside a `classes` entry | No spaces between enum values, to save width |
+| `contexts: { name: { x, y, w, h } }` | Fix a context border |
+| `relations: { A—B: { lines: [[[x, y], [x, y]]] } }` | Fix the path of a line (the names are joined by an em dash) |
+| `legend: false` | No legend; `{ x, y }` fixes its position |
 
-## 检查结果怎么看
+## Reading the check results
 
-| 提示 | 怎么办 |
+| Message | What to do |
 |---|---|
-| `文件名:行号 ……` | 写错了，按提示改，改完才能生成 |
-| ✗ 排版 | 有框重叠、线穿过框，或不是成员的类落进了聚合框，改 `layout.yaml` 里的位置 |
-| 位置文件 | `layout.yaml` 里有过时的名字，或某条固定的线接不上了；多半是改过名 |
-| ✗ 重名 | 一个名字既是类又是枚举，改掉一个 |
-| 枚举没有释义 | 字段里列了取值，但词表里没有对应的枚举 |
-| 枚举没有字段在用 | 确认是不是多余 |
-| 词表里没有 | 图上的类缺词条 |
-| 用了禁用叫法 | 改成正确的词；确实在说旧叫法本身的可以留着 |
-| 图上没有 | 词表里的词没出现在图上，通常正常 |
+| `file:line …` | Something is written wrongly; nothing is generated until it is fixed |
+| ✗ layout | Boxes overlap, a line crosses a box, or a non-member lies inside an aggregate; change positions in `layout.yaml` |
+| layout.yaml | An outdated name, or a fixed line that no longer connects; usually after a rename |
+| ✗ name clash | One name is both a class and an enum; rename one |
+| enum values not explained | A field lists values, but no enum in the glossary has them |
+| enum not used by any field | Check whether it is still needed |
+| not in the glossary | A class on the diagram has no entry |
+| discouraged name used | Use the right term; fine to leave if the text is about the old name itself |
+| not on the diagram | A glossary term that does not appear on the diagram; usually fine |

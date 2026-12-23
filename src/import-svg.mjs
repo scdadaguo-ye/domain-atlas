@@ -387,7 +387,7 @@ export function importSvg({ svg, glossary: md, id, name, glossaryPath, schema })
 
   // 文字位置和默认规则算出来的不一样，才记下来
   const compact = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && !(typeof v === 'object' && !Object.keys(v).length)));
-  const write = () => ({ model: modelYaml(compact(model), schema), layout: layoutYaml(compact(layout)) });
+  const write = () => ({ model: modelYaml(compact(model), schema), layout: layoutYaml(compact(layout), 'zh') });
   const scene = arrange(readModel(write().model), layout, glossary);
   for (const [i, r] of rels.entries()) {
     const labels = {}, spots = scene.rels[i].spots, word = t => [t.x, t.y, ...(t.a['text-anchor'] && t.a['text-anchor'] !== 'start' ? [t.a['text-anchor']] : [])];
