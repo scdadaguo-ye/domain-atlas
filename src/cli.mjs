@@ -37,6 +37,8 @@ const help = () => say(`domain-atlas：用 YAML 描述领域模型，生成可�
                           (diagram and page follow model.yaml; set "language: en" there to force one)`);
 
 const here = path => fileURLToPath(new URL(path, import.meta.url));
+// 用网址而不是安装目录：装在 npx 缓存里时相对路径会失效
+const SCHEMA = 'https://raw.githubusercontent.com/scdadaguo-ye/domain-atlas/main/schema/model.schema.json';
 const read = path => readFileSync(path, 'utf8');
 const show = path => relative(process.cwd(), path) || '.';
 
@@ -121,7 +123,6 @@ function main() {
     if (bad) process.exitCode = 1;
     return console.log(bad ? t(`\n有 ${bad} 处要改（标 ✗ 的）`, `\n${bad} to fix (marked ✗)`) : t('\n没有问题', '\nNothing to fix'));
   }
-  const schemaFrom = dir => relative(resolve(dir), here('../schema/model.schema.json'));
   const exists = path => say(`${show(path)} 已经存在，不覆盖`, `${show(path)} already exists, not overwritten`);
   if (command === 'init') {
     need(1, say('init <目录>', 'init <dir>'));
@@ -129,7 +130,7 @@ function main() {
     if (existsSync(join(dir, 'model.yaml'))) throw new InputError([exists(join(dir, 'model.yaml'))]);
     mkdirSync(dir, { recursive: true });
     cpSync(here(`${example}/GLOSSARY.md`), join(dir, 'GLOSSARY.md'), { force: false });
-    writeFileSync(join(dir, 'model.yaml'), read(here(`${example}/model.yaml`)).replace(/(\$schema=).*/, `$1${schemaFrom(dir)}`));
+    writeFileSync(join(dir, 'model.yaml'), read(here(`${example}/model.yaml`)).replace(/(\$schema=).*/, `$1${SCHEMA}`));
     return console.log(say(`已新建 ${show(dir)}。改 model.yaml 和 GLOSSARY.md，然后运行：`, `Created ${show(dir)}. Edit model.yaml and GLOSSARY.md, then run:`) + `\n  domain-atlas build ${show(dir)}`);
   }
   if (command === 'import') {
@@ -139,7 +140,7 @@ function main() {
     const clash = ['model.yaml', 'layout.yaml', 'GLOSSARY.md'].find(f => existsSync(join(dir, f)));
     if (clash) throw new InputError([exists(join(dir, clash))]);
     const name = read(rest[0]).match(/<text[^>]*>([^<]+?)(?:领域模型)?</)?.[1] ?? basename(resolve(dir));
-    const result = importSvg({ svg: read(rest[0]), glossary: read(rest[1]), id: basename(resolve(dir)), name, schema: schemaFrom(dir) });
+    const result = importSvg({ svg: read(rest[0]), glossary: read(rest[1]), id: basename(resolve(dir)), name, schema: SCHEMA });
     mkdirSync(dir, { recursive: true });
     for (const [f, text] of [['model.yaml', result.model], ['layout.yaml', result.layout], ['GLOSSARY.md', result.glossary]]) writeFileSync(join(dir, f), text);
     if (result.issues.length) console.log(`${say('没认出来的：', 'Not recognised:')}\n${result.issues.map(s => `  ${s}`).join('\n')}`);

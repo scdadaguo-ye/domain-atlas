@@ -1,8 +1,8 @@
 {
-  "name": "domain-atlas",
+  "name": "ddd-atlas",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
+  "publishConfig": { "registry": "https://registry.npmjs.org/" },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/scdadaguo-ye/domain-atlas.git"
@@ -39,6 +39,7 @@
   ],
   "scripts": {
     "test": "node --test",
+    "prepublishOnly": "npm test",
     "example": "node src/cli.mjs build examples/shop examples/order"
   },
   "dependencies": {

@@ -19,9 +19,7 @@
 需要 Node.js 22 以上。
 
 ```bash
-git clone https://github.com/scdadaguo-ye/domain-atlas.git
-cd domain-atlas
-npm install && npm link        # 装好后 domain-atlas 命令全局可用
+npm install -g ddd-atlas       # 包名是 ddd-atlas，命令是 domain-atlas
 
 domain-atlas init shop --lang zh   # 新建一个能直接跑的中文例子
 domain-atlas build shop            # 生成 shop/dist/shop.html
@@ -33,10 +31,10 @@ domain-atlas build shop            # 生成 shop/dist/shop.html
 
 ## 让 AI 来写
 
-仓库自带一个技能（用英文写的，中文项目照样能用），教 AI 从代码和文档里整理模型、写 YAML、自己检查并改对。支持技能目录的工具（Claude Code 等）都能用，软链过去即可：
+安装包自带一个技能（用英文写的，中文项目照样能用），教 AI 从代码和文档里整理模型、写 YAML、自己检查并改对。支持技能目录的工具（Claude Code 等）都能用，软链过去即可：
 
 ```bash
-ln -s "$PWD/skills/domain-atlas" ~/.claude/skills/domain-atlas
+ln -s "$(npm root -g)/ddd-atlas/skills/domain-atlas" ~/.claude/skills/domain-atlas
 ```
 
 然后直接说「把这个项目的订单模块画成领域模型图」。
@@ -59,6 +57,8 @@ Mermaid 是通用画图工具；这里只画领域模型，但懂聚合、枚举
 ## 参与开发
 
 ```bash
+git clone https://github.com/scdadaguo-ye/domain-atlas.git
+cd domain-atlas && npm install
 npm test
 ```
 

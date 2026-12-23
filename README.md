@@ -19,9 +19,7 @@ Describe a DDD domain model in YAML and get a **clickable domain model diagram**
 Requires Node.js 22 or later.
 
 ```bash
-git clone https://github.com/scdadaguo-ye/domain-atlas.git
-cd domain-atlas
-npm install && npm link            # makes the domain-atlas command available everywhere
+npm install -g ddd-atlas           # the package is ddd-atlas, the command is domain-atlas
 
 domain-atlas init shop --lang en   # creates the example shown above
 domain-atlas build shop            # writes shop/dist/shop.html, .svg and .mmd
@@ -93,10 +91,10 @@ Add `--theme classic` to `build` for a wireframe look. Messages follow the syste
 
 ## Letting an AI agent write it
 
-The repository includes a skill that teaches an agent to work out the model from code and documents, write the YAML, then check and correct it. Link it into any tool that supports skill directories, such as Claude Code:
+The package includes a skill that teaches an agent to work out the model from code and documents, write the YAML, then check and correct it. Link it into any tool that supports skill directories, such as Claude Code:
 
 ```bash
-ln -s "$PWD/skills/domain-atlas" ~/.claude/skills/domain-atlas
+ln -s "$(npm root -g)/ddd-atlas/skills/domain-atlas" ~/.claude/skills/domain-atlas
 ```
 
 Then ask for something like "draw the domain model of the order module".
@@ -108,6 +106,8 @@ Mermaid is a general diagram tool. This one only draws domain models, but it und
 ## Contributing
 
 ```bash
+git clone https://github.com/scdadaguo-ye/domain-atlas.git
+cd domain-atlas && npm install
 npm test
 ```
 
