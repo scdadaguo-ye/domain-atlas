@@ -55,16 +55,16 @@ export function gallery(root, t) {
 
   function home() {
     const list = all(), projects = new Set(list.map(m => m.project)).size;
-    const header = `<header class="head"><h1>${title}</h1><p>${list.length ? t(`${projects} 个项目，${list.length} 张图`, `Projects: ${projects}, diagrams: ${list.length}`) : t('还没有图', 'Nothing here yet')}</p></header>`;
-    const hidden = m => `<span class="sr">${t('：', ': ')}${escape(m.name)}</span>`; // 每块的按钮字都一样，读屏时要能分清
-    const tile = m => `<article class="tile">
-<hgroup><p>${escape(m.project)}</p><h2>${escape(m.name)}</h2></hgroup>
-<div class="about"><p>${escape(m.intro || m.summary)}</p><small>${when(m.time)} · ${escape(m.author)}</small></div>
-<footer><a class="pill main" href="${url(m)}">${t('打开图', 'Open diagram')}${hidden(m)}</a><a class="pill" href="${url(m, 'files')}">${t('源文件和历史', 'Files and history')}${hidden(m)}</a></footer>
-<a href="${url(m)}" tabindex="-1" aria-hidden="true"><img src="${url(m, 'preview.svg', m.version)}" alt="" loading="lazy"></a>
+    const header = `<header class="hero"><h1>${title}</h1><p>${list.length ? t(`${projects} 个项目，${list.length} 张图`, `Projects: ${projects}, diagrams: ${list.length}`) : t('还没有图', 'Nothing here yet')}</p></header>`;
+    // 每张卡片的链接字都一样，读屏时要能分清是哪张
+    const card = m => `<article class="card">
+<img src="${url(m, 'preview.svg', m.version)}" alt="" loading="lazy">
+<hgroup><h2><a class="card-link" href="${url(m)}">${escape(m.name)}</a></h2><p>${escape(m.project)}</p></hgroup>
+<p>${escape(m.intro || m.summary)}</p>
+<footer><span>${when(m.time)}<br>${escape(m.author)}</span><a class="button ghost" href="${url(m, 'files')}">${t('源文件和历史', 'Files and history')}<span class="sr">${t('：', ': ')}${escape(m.name)}</span></a></footer>
 </article>`;
-    return page(title, header + (list.length ? `<main class="tiles">${list.map(tile).join('')}</main>`
-      : `<main class="empty"><p>${t('在有 model.yaml 的目录运行下面的命令，图就会出现在这里。', 'Run this in a directory that has a model.yaml, and the diagram shows up here.')}</p><p class="command"><code>domain-atlas publish .</code></p></main>`));
+    return page(title, header + (list.length ? `<main class="wrap cards">${list.map(card).join('')}</main>`
+      : `<main class="wrap empty"><p>${t('在有 model.yaml 的目录运行下面的命令，图就会出现在这里。', 'Run this in a directory that has a model.yaml, and the diagram shows up here.')}</p><p class="command"><code>domain-atlas publish .</code></p></main>`));
   }
 
   const ABOUT = {
@@ -81,13 +81,13 @@ export function gallery(root, t) {
     };
     const history = versions(m.project, m.id).map(v => meta(m.project, m.id, v)).map(h => `<tr${h.version === m.version ? ' aria-current="true"' : ''}>
 <th scope="row">${h.version}</th><td>${when(h.time)}<br>${escape(h.author)}</td><td><a href="${url(m, '', h.version === latest ? undefined : h.version)}">${t('图', 'Diagram')}</a> <a href="${url(m, 'files', h.version === latest ? undefined : h.version)}">${t('文件', 'Files')}</a></td></tr>`).join('');
-    const header = `${nav}<header class="head">${old ? `<p class="old">${t('旧版本', 'Old version')}</p>` : ''}<h1>${escape(m.name)}</h1>
-<p>${escape(m.project)} · ${t(`版本 ${m.version}`, `version ${m.version}`)}</p><a class="pill main" href="${url(m, '', pinned)}">${t('打开图', 'Open diagram')}</a></header>`;
+    const header = `${nav}<header class="wrap title"><div><h1>${escape(m.name)}</h1>
+<p>${escape(m.project)} · ${t(`版本 ${m.version}`, `version ${m.version}`)}${old ? ` · <span class="old">${t('旧版本', 'old version')}</span>` : ''}</p></div><a class="button" href="${url(m, '', pinned)}">${t('打开图', 'Open diagram')}</a></header>`;
     const specs = m.summary.split(/，|, /).map(s => s.match(/^(.+) (\d+)$/)).filter(Boolean).map(([, what, n]) => `<div><dt>${escape(what)}</dt><dd>${n}</dd></div>`).join('');
-    return page(`${m.name} · ${title}`, `${header}<main><dl class="specs">${specs}</dl><div class="split"><div><h2>${t('源文件', 'Source files')}</h2>${[...SOURCES, 'index.html'].map(row).join('')}</div>
+    return page(`${m.name} · ${title}`, `${header}<main class="wrap"><dl class="specs">${specs}</dl><div class="split"><div><h2>${t('源文件', 'Source files')}</h2><div class="panel">${[...SOURCES, 'index.html'].map(row).join('')}</div></div>
 <div><h2>${t('接着改', 'Continue editing')}</h2><p>${t('项目在本地就直接改，改完再发布一次。不在本地，用这条命令取回最新的源文件：', 'Edit the project if you have it, then publish again. Otherwise fetch the latest source files with:')}</p>
 <p class="command"><code>domain-atlas pull ${escape(`${m.project}/${m.id}`)}</code></p>
-<h2>${t('历史版本', 'History')}</h2><table><thead><tr><th scope="col">${t('版本', 'Version')}</th><th scope="col">${t('发布', 'Published')}</th><th scope="col">${t('查看', 'View')}</th></tr></thead><tbody>${history}</tbody></table></div></div></main>`);
+<h2>${t('历史版本', 'History')}</h2><div class="panel"><table><thead><tr><th scope="col">${t('版本', 'Version')}</th><th scope="col">${t('发布', 'Published')}</th><th scope="col">${t('查看', 'View')}</th></tr></thead><tbody>${history}</tbody></table></div></div></div></main>`);
   }
 
   // 图页面原样保存，显示时才加上图库的外观和顶栏
@@ -158,7 +158,7 @@ export function gallery(root, t) {
       const status = e.status ?? 500, message = e instanceof Refused ? e.message : t('服务器出错了', 'server error');
       const api = req.url.startsWith('/api/');
       res.writeHead(status, { 'Content-Type': `${api ? 'application/json' : 'text/html'}; charset=utf-8`, 'Content-Security-Policy': PLAIN, Connection: 'close' })
-        .end(api ? JSON.stringify({ error: message, ...e.more }) : page(message, `${nav}<main class="head"><h1>${escape(message)}</h1></main>`));
+        .end(api ? JSON.stringify({ error: message, ...e.more }) : page(message, `${nav}<main class="wrap title"><h1>${escape(message)}</h1></main>`));
     }
   });
 }
