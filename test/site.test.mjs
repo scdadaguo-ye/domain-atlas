@@ -10,7 +10,8 @@ test('官网：站内链接都有文件，能点的概念都有词条', () => {
   build(out);
   for (const page of ['index.html', 'zh/index.html']) {
     const html = readFileSync(join(out, page), 'utf8');
-    for (const [, url] of html.matchAll(/(?:href|src)="(?!https?:)([^"#]*)[^"]*"/g)) {
+    for (const name of ['style.css', 'main.js']) assert.match(html, new RegExp(`${name}\\?v=[0-9a-f]{8}"`)); // 防止旧缓存配新页面
+    for (const [, url] of html.matchAll(/(?:href|src)="(?!https?:)([^"#?]*)[^"]*"/g)) {
       const file = join(out, page, '..', url);
       assert.ok(existsSync(/(^|\/)$/.test(url) ? join(file, 'index.html') : file), `${page} → ${url}`);
     }

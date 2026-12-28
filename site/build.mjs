@@ -1,4 +1,5 @@
 // 生成官网：node site/build.mjs [输出目录]。图、词条和检查结果都由工具从 examples/ 现算，不手抄。
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,8 @@ import { pick } from '../src/text.mjs';
 const REPO = 'https://github.com/scdadaguo-ye/domain-atlas', HOME = 'https://scdadaguo-ye.github.io/domain-atlas/';
 const here = path => fileURLToPath(new URL(path, import.meta.url));
 const at = i => ` style="--i:${i}"`; // 依次出现时排第几个
+// 地址带上内容指纹：内容变了地址就变，浏览器不会拿缓存里的旧样式配新页面
+const stamped = name => `${name}?v=${createHash('sha256').update(readFileSync(here(name))).digest('hex').slice(0, 8)}`;
 
 // ---------- 首屏的产品演示：图 + 词条 + 索引 ----------
 
@@ -60,7 +63,7 @@ function plate({ model, scene, info: { concepts }, layoutSource, words }, base, 
     </div>
   </div>
   <nav class="index" aria-label="${t('索引', 'Index')}"><ul>${chips}</ul></nav>
-  <figcaption>${t('自带的订单示例。点图上的框、枚举字段或下面的词。', 'The bundled shop example. Click a box, an enum field or a word below.')} <a href="${base}demo/#${model.id}">${t('打开完整的图', 'Open the full diagram')}</a></figcaption>
+  <figcaption>${t('自带的订单示例。点图上的框、枚举字段或上面的词。', 'The bundled shop example. Click a box, an enum field or a word above.')} <a href="${base}demo/#${model.id}">${t('打开完整的图', 'Open the full diagram')}</a></figcaption>
 </figure>`;
 }
 
@@ -103,7 +106,7 @@ function grow({ layoutSource, words }, yaml, md, t) {
       ? mark(svg.replace(/>[^<]*</, `>${escape(raw)}<`), step, ` data-until="${total - 1}"`) + mark(svg, total - 1, ' class="fresh"') : mark(svg, step);
   });
   const [c] = scene.contexts, view = [c.x - 10, c.y - 10, c.w + 20, c.h + 20];
-  return `<div class="grow" style="--steps:${total}"><div class="bench">
+  return `<div class="grow wrap" style="--steps:${total}"><div class="bench">
   ${block('model.yaml', source, false, t)}
   <div class="easel">
     <div class="canvas" tabindex="0" role="region" aria-label="${t('示例图', 'Example diagram')}"><svg viewBox="${view.join(' ')}" font-family="PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-label="${t('由 model.yaml 画出来的图', 'The diagram drawn from this model.yaml')}">${shapes.join('')}</svg></div>
@@ -164,8 +167,8 @@ function page(p, t) {
 <link rel="alternate" hreflang="en" href="${HOME}"><link rel="alternate" hreflang="zh" href="${HOME}zh/"><link rel="alternate" hreflang="x-default" href="${HOME}">
 ${t('', `<script>/^#(shop|order)(\\/|$)/.test(location.hash) && location.replace('demo/' + location.hash) // the demo used to live here</script>\n`)}<link rel="icon" href="${base}icon.svg">
 <link rel="preload" href="${base}fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${base}style.css">
-<script type="module" src="${base}main.js"></script>
+<link rel="stylesheet" href="${base}${stamped('style.css')}">
+<script type="module" src="${base}${stamped('main.js')}"></script>
 </head>
 <body>
 <header class="top">
@@ -233,7 +236,7 @@ ${grow(p, yaml, md, t)}
 
 <section class="wrap" data-reveal>
   ${head(t('团队图库', 'Team gallery'), t('整个团队共用一个图库', 'One gallery for the whole team'), t('项目多了，就把图收到内网的一台机器上：浏览、搜索概念、下载源文件、看旧版本。数据是普通文件，不用数据库。', 'With many projects, collect the diagrams on one machine in your private network: browse, search for concepts, download the sources, open older versions. Data is kept as plain files, no database.'))}
-  <div class="shot"><img src="${base}gallery-${lang}.webp" width="1200" height="720" loading="lazy" alt="${t('图库里的一张领域模型图，旁边是源文件和版本', 'A domain model in the gallery, next to its source files and versions')}"></div>
+  <div class="shot"><img src="${base}${stamped(`gallery-${lang}.webp`)}" width="1200" height="720" loading="lazy" alt="${t('图库里的一张领域模型图，旁边是源文件和版本', 'A domain model in the gallery, next to its source files and versions')}"></div>
   <p class="note">${t('图库没有登录，能访问这台机器的人都能看、能发布，所以只放在内网。', 'There is no login: anyone who can reach the machine can view and publish, so keep it in a private network.')} <a href="${doc}${t('README.zh.md', 'README.md')}">${t('怎么搭', 'How to set it up')}</a></p>
 </section>
 
