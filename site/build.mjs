@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { load, webpage } from '../src/cli.mjs';
+import { load } from '../src/cli.mjs';
 import { relate } from '../src/concepts.mjs';
 import { arrange, readLayout } from '../src/layout.mjs';
 import { readModel } from '../src/model.mjs';
+import { webpage } from '../src/render.mjs';
 import { KINDS } from '../src/style.mjs';
 import { escape, exportSvg } from '../src/svg.mjs';
 import { pick } from '../src/text.mjs';
@@ -235,7 +236,7 @@ ${grow(p, yaml, md, t)}
 </section>
 
 <section class="wrap" data-reveal>
-  ${head(t('团队图库', 'Team gallery'), t('整个团队共用一个图库', 'One gallery for the whole team'), t('项目多了，就把图收到内网的一台机器上：浏览、搜索概念、下载源文件、看旧版本。数据是普通文件，不用数据库。', 'With many projects, collect the diagrams on one machine in your private network: browse, search for concepts, download the sources, open older versions. Data is kept as plain files, no database.'))}
+  ${head(t('团队图库', 'Team gallery'), t('整个团队共用一个图库', 'One gallery for the whole team'), t('项目多了，就把图收到内网的一台机器上：浏览、搜索概念、下载源文件、看旧版本。它同时是一个 MCP 服务，AI 工具连上来就能查业务概念、改图。数据是普通文件，不用数据库。', 'With many projects, collect the diagrams on one machine in your private network: browse, search for concepts, download the sources, open older versions. It is also an MCP server, so AI tools can look up business terms and change diagrams. Data is kept as plain files, no database.'))}
   <div class="shot"><img src="${base}${stamped(`gallery-${lang}.webp`)}" width="1200" height="720" loading="lazy" alt="${t('图库里的一张领域模型图，旁边是源文件和版本', 'A domain model in the gallery, next to its source files and versions')}"></div>
   <p class="note">${t('图库没有登录，能访问这台机器的人都能看、能发布，所以只放在内网。', 'There is no login: anyone who can reach the machine can view and publish, so keep it in a private network.')} <a href="${doc}${t('README.zh.md', 'README.md')}">${t('怎么搭', 'How to set it up')}</a></p>
 </section>

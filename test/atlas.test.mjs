@@ -193,8 +193,8 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   mkdirSync(join(web, 'assets'), { recursive: true });
   writeFileSync(join(web, 'index.html'), '<html lang="zh-CN"><head><title>x</title></head></html>');
   writeFileSync(join(web, 'assets', 'app-1.js'), 'run()');
-  assert.throws(() => gallery(join(temp, 'data'), zh => zh, join(temp, 'no-web')), /还没构建/);
-  const server = gallery(join(temp, 'data'), zh => zh, web);
+  assert.throws(() => gallery(join(temp, 'data'), zh => zh, { web: join(temp, 'no-web') }), /还没构建/);
+  const server = gallery(join(temp, 'data'), zh => zh, { web });
   await new Promise(done => { server.listen(0, '127.0.0.1', done); });
   t.after(() => server.close());
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -261,6 +261,74 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   assert.equal((await page('/%zz')).status, 400);
   for (const body of ['{', 'null', '{}', '{"info":{},"files":{"model.yaml":"x"}}']) assert.equal((await fetch(`${origin}/api/a/b`, { method: 'PUT', body })).status, 400, body);
   assert.equal((await fetch(`${origin}/api/a/..%2f..%2fb`, { method: 'PUT', body: '{}' })).status, 400);
+});
+
+test('MCP：新旧两种客户端都能查概念、改图，冲突和写错时不保存', async t => {
+  const temp = mkdtempSync(join(tmpdir(), 'mcp-')), web = join(temp, 'web');
+  mkdirSync(join(web, 'assets'), { recursive: true });
+  writeFileSync(join(web, 'index.html'), '<html></html>');
+  const server = gallery(join(temp, 'data'), zh => zh, { web, address: 'http://atlas.example:8090' });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const post = async (body, headers = {}) => {
+    const res = await fetch(`${origin}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const text = await res.text();
+    return { status: res.status, ...(text && JSON.parse(text)) };
+  };
+  const old = (method, params) => post({ jsonrpc: '2.0', id: 1, method, params });
+  const V = 'io.modelcontextprotocol/', NOW = '2026-07-28';
+  const modern = (method, params = {}, headers = {}, version = NOW) => post(
+    { jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: { [`${V}protocolVersion`]: version, [`${V}clientCapabilities`]: {} } } },
+    { 'MCP-Protocol-Version': version, 'Mcp-Method': method, ...(params.name && { 'Mcp-Name': params.name }), ...headers });
+
+  assert.equal((await old('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
+  assert.equal((await old('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25');
+  assert.equal((await post({ jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
+  const listed = (await old('tools/list')).result.tools;
+  assert.deepEqual(listed.map(x => x.name), ['search_concepts', 'read_diagram', 'drawing_guide', 'check_diagram', 'save_diagram']);
+  const found = (await modern('server/discover')).result;
+  assert.deepEqual([found.resultType, found.supportedVersions[0], (await modern('tools/list')).result.tools], ['complete', NOW, listed]);
+  // 规范要求的拒绝方式
+  const refused = async reply => { const r = await reply; return [r.status, r.error?.code]; };
+  assert.deepEqual(await refused(modern('tools/list', {}, {}, '1900-01-01')), [400, -32022]);
+  assert.deepEqual(await refused(modern('tools/list', {}, { 'Mcp-Method': 'tools/call' })), [400, -32020]);
+  assert.deepEqual(await refused(modern('nope')), [404, -32601]);
+  assert.deepEqual(await refused(modern('tools/list', {}, { Origin: 'http://evil.example' })), [403, -32000]);
+  assert.deepEqual(await refused(post([])), [400, -32600]);
+  assert.equal((await fetch(`${origin}/mcp`)).status, 405);
+
+  const call = async (name, args, way = modern) => { const { result } = await way('tools/call', { name, arguments: args }); return { bad: result.isError, text: result.content[0].text }; };
+  const model = readFileSync(new URL('../examples/order/model.yaml', import.meta.url), 'utf8'), glossary = readFileSync(new URL('../examples/order/GLOSSARY.md', import.meta.url), 'utf8');
+  const at = { diagram: '商城/订单', author: '小王' };
+  assert.match((await call('search_concepts', {})).text, /还没有图/);
+  assert.match((await call('save_diagram', { ...at, model })).text, /model 和 glossary 都要给全/);
+  const first = await call('save_diagram', { ...at, model, glossary });
+  assert.match(first.text, /已保存为版本 1\nhttp:\/\/atlas\.example:8090\/#\//);
+
+  const refund = (await call('search_concepts', { query: '退款状态' }, old)).text;
+  for (const part of ['待审核：客户已申请，等客服处理', '商城/订单', '/open?c=']) assert.ok(refund.includes(part), part);
+  assert.match((await call('search_concepts', { query: '购买单据' })).text, /「购买单据」是不用的叫法，应该叫「订单」/);
+  assert.match((await call('search_concepts', { query: '退款' })).text, /- 状态 : 退款状态\n/);
+  assert.match((await call('search_concepts', { query: '没有的词' })).text, /没有找到/);
+  assert.match((await call('drawing_guide', { language: 'zh' })).text, /# 格式说明[\s\S]*## How to decide[\s\S]*## Fixing the layout/);
+
+  const layout = (await call('read_diagram', { diagram: at.diagram })).text.split('===== layout.yaml =====')[1];
+  assert.match(layout, /订单行: \{ x: \d+/); // 自动摆放的位置存下来了
+  const edit = (find, replace, file = 'model.yaml') => ({ edits: [{ file, find, replace }] });
+  const field = edit('        商品: 商品编号\n', '        商品: 商品编号\n        单价: Money $& $1\n');
+  assert.match((await call('check_diagram', { diagram: at.diagram, ...field })).text, /^订单：类 6/);
+  assert.match((await call('save_diagram', { ...at, ...field })).text, /先用 read_diagram/); // 没说基于哪一版
+  assert.match((await call('save_diagram', { ...at, ...field, base: 1 })).text, /已保存为版本 2/);
+  const changed = (await call('read_diagram', { diagram: at.diagram })).text;
+  assert.ok(changed.includes('单价: Money $& $1') && changed.endsWith(layout)); // 替换内容原样写入，别的框没动
+  assert.match((await call('read_diagram', { diagram: at.diagram, version: 1 })).text, /version 1/);
+
+  for (const [args, why] of [
+    [{ ...field, base: 1 }, /现在是版本 2/], [{ ...edit('fields:', 'x'), base: 2 }, /出现了 6 次/], [{ ...edit('', 'x'), base: 2 }, /出现了 0 次/],
+    [{ ...edit('组合: [订单, 订单行]', '组合: [订单, 订单航]'), base: 2 }, /订单航.*是不是「订单行」/], [{ diagram: '../x', model, glossary }, /项目\/图/], [{ base: '2' }, /base: expected integer/], [{ nope: 1 }, /unknown argument "nope"/],
+  ]) { const r = await call('save_diagram', { ...at, ...args }); assert.deepEqual([r.bad, why.test(r.text)], [true, true], r.text); }
+  assert.match((await call('search_concepts', {})).text, /版本 2，小王/); // 上面几次都没存进去
 });
 
 test('命令行：新建、生成、检查，且不覆盖已有文件', () => {

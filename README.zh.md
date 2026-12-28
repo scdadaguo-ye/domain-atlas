@@ -47,7 +47,7 @@ ln -s "$(npm root -g)/ddd-atlas/skills/domain-atlas" ~/.claude/skills/domain-atl
 | `domain-atlas build <目录>... [-o 输出目录]` | 生成网页；给多个目录就合成一个网页，可以切换领域。要 SVG、Mermaid 就加 `--svg`、`--mermaid` |
 | `domain-atlas check <目录>...` | 只检查；有必须改的问题时退出码是 1，可以放进 CI |
 | `domain-atlas import <旧图.svg> <词表.md> -o <目录>` | 把早期手画的 SVG 转成 YAML |
-| `domain-atlas serve <数据目录>` | 开一个图库，收集所有项目的图，见下 |
+| `domain-atlas serve <数据目录>` | 开一个图库，收集所有项目的图，AI 工具也能用 MCP 连上来，见下 |
 | `domain-atlas publish <目录>...` | 把图和源文件发布到图库 |
 | `domain-atlas pull <项目/图> [-o 目录]` | 从图库取回源文件接着改 |
 
@@ -74,6 +74,24 @@ domain-atlas pull my-project/shop
 - 没有登录：能连上这台机器的人都能看、能发布，所以要放在内网。`publish` 会拒绝公网地址。
 - 想公开展示，就 `build` 出 HTML，放到任何能放网页的地方；本仓库用的是 GitHub Pages。
 
+### 接入 AI 工具（MCP）
+
+图库开着，就同时是一个 MCP 服务，地址是 `/mcp`。加进支持 HTTP 方式 MCP 的工具就能用，那台电脑上什么都不用装：
+
+```json
+{ "mcpServers": { "domain-atlas": { "type": "http", "url": "http://192.168.1.20:8090/mcp" } } }
+```
+
+| 工具 | AI 用它做什么 |
+|---|---|
+| `search_concepts` | 查一个词在所有模型里是什么意思，用了不该用的叫法也会告诉它该叫什么 |
+| `read_diagram` | 读一张图的源文件 |
+| `drawing_guide` | 了解文件格式和画图规矩 |
+| `check_diagram` | 试一下改动，不保存 |
+| `save_diagram` | 存成新版本，拿到网页地址 |
+
+AI 只需要传改动的那几行。基于旧版本的保存会被拦下，旧版本都留着。源文件在代码仓库里的图，还是在仓库里改；图库用来查，以及存放没有仓库的图。
+
 ## 和 Mermaid 有什么不同
 
 Mermaid 是通用画图工具；这里只画领域模型，但懂聚合、枚举、约束和词表，位置也由你定。两者可以一起用：`build --mermaid` 会另外生成一份 Mermaid，贴到 GitHub 之类的地方。
@@ -88,7 +106,7 @@ npm test
 
 官网在 `site/`：`npm run site` 生成到 `_site/`，里面的图和词条取自 `examples/`。
 
-代码在 `src/`：`model` 读 YAML → `layout` 和 `route` 算位置与走线 → `concepts` 关联词表 → `svg`、`mermaid`、`page/` 输出。颜色和字号都在 `style.mjs`。
+代码在 `src/`：`model` 读 YAML → `layout` 和 `route` 算位置与走线 → `concepts` 关联词表 → `svg`、`mermaid`、`page/` 输出。`render` 把这几步串起来，命令行和图库共用。`gallery` 是图库服务，`mcp` 是它给 AI 用的接口；图库页面是 `web/` 里的 React 项目（`npm run build` 构建）。颜色和字号都在 `style.mjs`。
 
 连线规则（只走横竖、线头错开、不穿框、不重叠）参考了 diagram-design 技能（MIT）；网页外观参考了 [getdesign.md](https://getdesign.md) 的公开设计分析。
 

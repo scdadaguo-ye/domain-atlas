@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { INSTRUCTIONS, diagramTools, protocol } from './mcp.mjs';
 import { InputError } from './model.mjs';
 import { escape } from './svg.mjs';
 
@@ -23,15 +24,16 @@ function described(page) {
     const [model] = JSON.parse(page.match(/id="data">([\s\S]*?)<\/script>/)[1]);
     const concepts = Object.entries(model.concepts).filter(([, c]) => ['box', 'enum', 'term'].includes(c.kind))
       .map(([key, c]) => ({ key, name: String(c.name), kind: c.kind, about: (c.term?.def ?? []).map(s => s[0]).join('').slice(0, 80) }));
-    return { model: String(model.id), concepts };
-  } catch { return { model: '', concepts: [] }; }
+    return { model: String(model.id), concepts, full: model.concepts };
+  } catch { return { model: '', concepts: [], full: {} }; }
 }
 
 class Refused extends Error {
   constructor(status, message, more) { super(message); Object.assign(this, { status, more }); }
 }
 
-export function gallery(root, t, web = fileURLToPath(new URL('../web/dist', import.meta.url))) {
+// address：给别人看的网址；不写就按对方访问时用的地址
+export function gallery(root, t, { web = fileURLToPath(new URL('../web/dist', import.meta.url)), address } = {}) {
   if (!existsSync(join(web, 'index.html'))) throw new InputError([t('图库页面还没构建，先在工具目录运行：npm run build', 'the gallery page is not built; run this in the tool directory: npm run build')]);
   const site = t('领域图库', 'Domain gallery');
   const shell = readFileSync(join(web, 'index.html'), 'utf8')
@@ -68,10 +70,28 @@ export function gallery(root, t, web = fileURLToPath(new URL('../web/dist', impo
     if (!concepts.has(page)) concepts.set(page, described(readFileSync(page, 'utf8')));
     return concepts.get(page);
   };
-  const index = () => all().map(({ project, id, version }) => ({
-    project, id, ...conceptsOf(project, id, version),
-    versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, time: m.time, stats: stats(m.summary) })),
-  }));
+  const index = () => all().map(({ project, id, version }) => {
+    const { model, concepts } = conceptsOf(project, id, version);
+    return { project, id, model, concepts, versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, time: m.time, stats: stats(m.summary) })) };
+  });
+
+  // ---------- MCP ----------
+
+  function named(name) {
+    const parts = name.split('/');
+    if (parts.length !== 2 || !parts.every(p => NAME.test(p))) throw new InputError([t(`图的名称要写成「项目/图」，只能有文字、数字、点、横线和下划线：${name}`, `the diagram name must be "project/diagram" using letters, digits, dots, dashes and underscores: ${name}`)]);
+    return parts;
+  }
+  const mcp = origin => protocol(diagramTools({
+    list: all,
+    concepts: m => conceptsOf(m.project, m.id, m.version).full,
+    url: (name, concept) => `${origin}/#/${name.split('/').map(encodeURIComponent).join('/')}${concept ? `/open?c=${encodeURIComponent(concept)}` : ''}`,
+    read(name, version) {
+      const [project, id] = named(name), list = versions(project, id), v = version ?? list[0];
+      return list.includes(v) ? { version: v, files: Object.fromEntries(SOURCES.map(f => [f, readFileSync(file(project, id, v, f), 'utf8')])) } : undefined;
+    },
+    save: (name, content) => store(...named(name), content),
+  }, t), INSTRUCTIONS);
 
   // ---------- 请求 ----------
 
@@ -112,13 +132,16 @@ export function gallery(root, t, web = fileURLToPath(new URL('../web/dist', impo
     try { path = pathname.slice(1).split('/').map(decodeURIComponent); } catch { throw new Refused(400, 'bad address'); }
     if (path.length === 1 && !path[0]) path = [];
     if (req.method === 'GET' || req.method === 'HEAD') {
+      if (path.length === 1 && path[0] === 'mcp') throw new Refused(405, t('这是给 AI 用的 MCP 地址，把它加进 AI 工具里就行，不用在浏览器打开', 'This is the MCP endpoint for AI tools. Add it to your tool; there is nothing to see in a browser'));
       const found = get(path, searchParams);
       if (found) return found;
       throw new Refused(404, t('没有这个页面', 'not found'));
     }
-    const [area, project, id] = path;
-    if (req.method !== 'PUT' || area !== 'api' || path.length !== 3) throw new Refused(405, 'not allowed');
-    if (!NAME.test(project) || !NAME.test(id)) throw new Refused(400, t('名称里只能有文字、数字、点、横线和下划线', 'names may only contain letters, digits, dots, dashes and underscores'));
+    const [area, project, id] = path, agent = req.method === 'POST' && area === 'mcp' && path.length === 1;
+    if (!agent) {
+      if (req.method !== 'PUT' || area !== 'api' || path.length !== 3) throw new Refused(405, 'not allowed');
+      if (!NAME.test(project) || !NAME.test(id)) throw new Refused(400, t('名称里只能有文字、数字、点、横线和下划线', 'names may only contain letters, digits, dots, dashes and underscores'));
+    }
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
@@ -127,14 +150,18 @@ export function gallery(root, t, web = fileURLToPath(new URL('../web/dist', impo
     }
     let body;
     try { body = JSON.parse(Buffer.concat(chunks)); } catch { throw new Refused(400, 'not JSON'); }
+    if (agent) {
+      const { status, body: reply } = await mcp(address ?? `http://${req.headers.host}`)(body, req.headers);
+      return { status, type: 'application/json', body: reply && JSON.stringify(reply) };
+    }
     return { type: 'application/json', body: JSON.stringify(store(project, id, body ?? undefined)) };
   }
 
   return createServer(async (req, res) => {
     try {
-      const { type, body, policy, attach, keep, redirect } = await answer(req);
+      const { status = 200, type, body, policy, attach, keep, redirect } = await answer(req);
       if (redirect) return res.writeHead(302, { Location: redirect }).end();
-      res.writeHead(200, {
+      res.writeHead(status, {
         'Content-Type': `${type}; charset=utf-8`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': keep ? 'max-age=31536000, immutable' : 'no-cache',
         ...(policy && { 'Content-Security-Policy': policy }), ...(attach && { 'Content-Disposition': `attachment; filename="${attach}"` }),
       }).end(req.method === 'HEAD' ? undefined : body);

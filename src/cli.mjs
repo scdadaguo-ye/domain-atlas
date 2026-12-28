@@ -1,18 +1,14 @@
 #!/usr/bin/env node
-import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { relate } from './concepts.mjs';
 import { gallery } from './gallery.mjs';
-import { parseGlossary } from './glossary.mjs';
 import { importSvg } from './import-svg.mjs';
-import { arrange, mergeLayout, readLayout } from './layout.mjs';
 import { toMermaid } from './mermaid.mjs';
 import { InputError, readModel } from './model.mjs';
 import { publish, pull, unpublished } from './publish.mjs';
-import { exportSvg, interactiveSvg } from './svg.mjs';
+import { compose, picture, publication, review, settle, webpage } from './render.mjs';
 import { LANGUAGES, pick, systemLanguage } from './text.mjs';
 
 let say = pick(systemLanguage()); // 命令行自己的话；具体模型的提示用模型的语言
@@ -24,11 +20,12 @@ const help = () => say(`domain-atlas：用 YAML 描述领域模型，生成可�
   domain-atlas check <目录>...                只检查，不生成
   domain-atlas import <旧图.svg> <词表.md> -o <目录>   把早期手画的 SVG 转成 YAML
 
-  domain-atlas serve <数据目录> [--port 8090] [--host 0.0.0.0]   在内网机器上开一个图库
+  domain-atlas serve <数据目录> [--port 8090] [--host 0.0.0.0]   在内网机器上开一个图库，AI 可以用 MCP 连 /mcp
   domain-atlas publish <目录>... [--to 图库地址]   把图和源文件发布到图库；地址第一次写了就会记住
   domain-atlas pull <项目/图> [-o 目录]           从图库取回源文件接着改
 
   --svg、--mermaid        build 时另外生成 SVG、Mermaid
+  --url 网址              serve 时告诉 AI 的图库网址，默认是它连过来用的地址
   --as 项目/图            publish 时指定图库里的名称，默认是「仓库名/模型 id」
   --force                 publish 时覆盖别人更新过的图（旧版本会保留）
   --theme paper|classic   网页外观，默认 paper
@@ -41,11 +38,12 @@ const help = () => say(`domain-atlas：用 YAML 描述领域模型，生成可�
   domain-atlas check <dir>...                  check only, write nothing
   domain-atlas import <old.svg> <glossary.md> -o <dir>   convert an early hand-drawn SVG (Chinese only) to YAML
 
-  domain-atlas serve <data dir> [--port 8090] [--host 0.0.0.0]   run a gallery on a machine in your private network
+  domain-atlas serve <data dir> [--port 8090] [--host 0.0.0.0]   run a gallery on a machine in your private network; agents connect to /mcp
   domain-atlas publish <dir>... [--to <gallery>]   send diagram and source files to the gallery; the address is remembered
   domain-atlas pull <project/diagram> [-o <dir>]   fetch source files from the gallery to continue editing
 
   --svg, --mermaid        build: also write SVG, Mermaid
+  --url <address>         serve: address of the gallery that agents pass on, default: the one they connected to
   --as <project/diagram>  publish: name in the gallery, default: <repository>/<model id>
   --force                 publish: replace a diagram someone else updated (old versions are kept)
   --theme paper|classic   look of the web page, default paper
@@ -66,48 +64,25 @@ export function load(target) {
   model.id ??= basename(dir);
   const glossaryFile = resolve(dir, model.glossary ?? 'GLOSSARY.md');
   if (!existsSync(glossaryFile)) throw new InputError([`${show(file)}:1 ${pick(model.language)('找不到词表', 'glossary not found:')} ${show(glossaryFile)}`]);
-  const words = () => { try { return parseGlossary(read(glossaryFile)); } catch (e) { throw new InputError([`${show(glossaryFile)}:1 ${e.message}`]); } };
-  const layoutSource = existsSync(layoutFile) ? read(layoutFile) : '', layout = readLayout(layoutSource, show(layoutFile));
-  const glossary = words(), scene = arrange(model, layout, glossary), info = relate(scene, glossary);
-  return { dir, file, glossaryFile, model, layoutFile, layoutSource, scene, info, words };
+  const layoutSource = existsSync(layoutFile) ? read(layoutFile) : '';
+  return { dir, file, glossaryFile, layoutFile, ...compose(model, read(glossaryFile), layoutSource, { glossary: show(glossaryFile), layout: show(layoutFile) }) };
 }
 
-function report({ model, info }) {
-  const t = pick(model.language), stats = Object.entries(info.stats);
-  console.log(`\n${t(`${model.name}：${stats.map(([k, n]) => `${k} ${n}`).join('，')}`, `${model.name}: ${stats.map(([k, n]) => `${k} ${n}`).join(', ')}`)}`);
-  for (const [kind, list] of Map.groupBy(info.issues, i => i.kind)) {
-    console.log(`  ${list[0].fatal ? '✗' : '·'} ${kind}${t(`（${list.length}）`, ` (${list.length})`)}`);
-    for (const i of list) console.log(`      ${i.text}`);
-  }
-  return info.issues.filter(i => i.fatal).length;
+function report(p) {
+  const { text, bad } = review(p);
+  console.log(`\n${text}`);
+  return bad;
 }
 
-// 新摆的位置写回 layout.yaml，下次不会乱跑
-function remember({ model, scene, layoutFile, layoutSource }) {
-  const names = new Set(Object.values(scene.fresh).flatMap(Object.keys));
-  if (!names.size) return;
-  writeFileSync(layoutFile, mergeLayout(layoutSource, scene.fresh, model.language));
-  console.log(pick(model.language)(`  自动摆放了 ${names.size} 个类，位置已存进 ${show(layoutFile)}`, `  placed automatically: ${names.size}, positions saved to ${show(layoutFile)}`));
+// 新摆的位置写回 layout.yaml
+function remember(p) {
+  const count = settle(p);
+  if (!count) return;
+  writeFileSync(p.layoutFile, p.layoutSource);
+  console.log(pick(p.model.language)(`  自动摆放了 ${count} 个类，位置已存进 ${show(p.layoutFile)}`, `  placed automatically: ${count}, positions saved to ${show(p.layoutFile)}`));
 }
 
-export function webpage(projects, theme) {
-  const js = read(here('page/app.js'));
-  const data = projects.map(({ model, scene, info: { paint, ...info } }) => ({
-    id: model.id, name: model.name, view: scene.view, rest: scene.rest, ...interactiveSvg(scene, paint), ...info,
-  }));
-  const parts = {
-    // 只允许这一段脚本执行，数据里夹带的脚本不会跑
-    csp: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-${createHash('sha256').update(js).digest('base64')}'`,
-    css: read(here('page/base.css')) + read(here(`page/${theme}.css`)), js,
-    data: JSON.stringify(data).replace(/</g, '\\u003c'),
-  };
-  return read(here('page/index.html')).replace(/\{\{(\w+)\}\}/g, (_, k) => parts[k]);
-}
-
-// 给人直接看的图：不带枚举区
-const picture = p => exportSvg(arrange(p.model, existsSync(p.layoutFile) ? readLayout(read(p.layoutFile)) : {}, p.words(), { panel: false }), p.model);
-
-const sourcesOf = p => ({ 'model.yaml': read(p.file), 'GLOSSARY.md': read(p.glossaryFile), 'layout.yaml': existsSync(p.layoutFile) ? read(p.layoutFile) : '' });
+const sourcesOf = p => ({ 'model.yaml': read(p.file), 'GLOSSARY.md': read(p.glossaryFile), 'layout.yaml': p.layoutSource });
 
 function build(targets, { output, theme, svg, mermaid }) {
   const projects = targets.map(load);
@@ -133,24 +108,28 @@ async function send(targets, values) {
     const p = load(target), t = pick(p.model.language);
     if (report(p)) throw new InputError([t('先改掉标 ✗ 的，再发布', 'fix what is marked ✗ before publishing')]);
     remember(p);
-    const summary = Object.entries(p.info.stats).map(([k, n]) => `${k} ${n}`).join(t('，', ', '));
-    const done = await publish({ dir: resolve(p.dir), id: p.model.id, info: { name: p.model.name, intro: p.info.intro, summary }, files: { ...sourcesOf(p), 'index.html': webpage([p], 'paper'), 'preview.svg': picture(p) } }, values, say);
+    const done = await publish({ dir: resolve(p.dir), id: p.model.id, ...publication(p, sourcesOf(p)) }, values, say);
     console.log(`\n${done.unchanged ? say(`没有变化，还是版本 ${done.version}`, `No changes, still version ${done.version}`) : say(`已发布版本 ${done.version}`, `Published version ${done.version}`)}\n  ${done.url}`);
   }
 }
 
-function serve(dir, { port, host }) {
+function serve(dir, { port, host, url }) {
+  const address = url && URL.parse(url)?.origin;
+  if (url && !/^https?:/.test(address)) throw new InputError([say(`--url 要写成 http://主机:端口，现在是 ${url}`, `--url must look like http://host:port, got ${url}`)]);
   mkdirSync(dir, { recursive: true });
-  const server = gallery(resolve(dir), say);
+  const server = gallery(resolve(dir), say, { address });
   server.on('error', e => { console.error(say(`图库开不起来：${e.message}`, `cannot start the gallery: ${e.message}`)); process.exitCode = 1; });
-  server.listen(Number(port), host, () => console.log(say(`图库已启动：http://${host}:${server.address().port}`, `Gallery running at http://${host}:${server.address().port}`)));
+  server.listen(Number(port), host, () => {
+    const at = `http://${host}:${server.address().port}`;
+    console.log(say(`图库已启动：${at}\nMCP 地址：${at}/mcp`, `Gallery running at ${at}\nMCP endpoint: ${at}/mcp`));
+  });
 }
 
 async function main() {
   const { positionals: [command, ...rest], values } = parseArgs({
     allowPositionals: true, options: { output: { type: 'string', short: 'o' }, theme: { type: 'string', default: 'paper' }, lang: { type: 'string' }, help: { type: 'boolean', short: 'h' },
       svg: { type: 'boolean' }, mermaid: { type: 'boolean' }, to: { type: 'string' }, as: { type: 'string' }, force: { type: 'boolean' },
-      port: { type: 'string', default: '8090' }, host: { type: 'string', default: '127.0.0.1' } },
+      port: { type: 'string', default: '8090' }, host: { type: 'string', default: '127.0.0.1' }, url: { type: 'string' } },
   });
   if (values.lang && !LANGUAGES.includes(values.lang)) throw new InputError([say('--lang 只能是 en 或 zh', '--lang must be en or zh')]);
   const language = values.lang ?? systemLanguage();

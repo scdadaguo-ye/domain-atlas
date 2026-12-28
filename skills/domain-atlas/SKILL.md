@@ -27,7 +27,7 @@ node <this skill's directory>/scripts/atlas.mjs build <model dir>   # write the 
 
 ## Steps
 
-1. **Look for what exists.** Search the project for `model.yaml` and `GLOSSARY.md`. If there is a model, change it in place; see "Changing an existing model". Otherwise create `docs/domain-model/`. If the project root already has a glossary, point to it with `glossary: ../../GLOSSARY.md` instead of making another one.
+1. **Look for what exists.** Search the project for `model.yaml` and `GLOSSARY.md`. If there is a model, change it in place; see "Changing an existing model". Otherwise create `docs/domain-model/`. If the project root already has a glossary, point to it with `glossary: ../../GLOSSARY.md` instead of making another one. If you have the gallery's `search_concepts` tool, look up the main terms: another project may have defined them already, and the same word should not get a second meaning.
 2. **Collect facts.** Read entity classes, enums and status constants, validation and thrown errors, table definitions, design documents. Note where each rule comes from; the report needs it.
 3. **Glossary first, model second.** Settle the names, then the diagram stays consistent. Use terms the glossary already has. Where code and glossary differ, the glossary wins.
 4. **`check` until no ✗ is left.** Go through the other messages one by one: fix what can be fixed, and explain in the report what you leave.
@@ -90,6 +90,7 @@ A gallery collects the diagrams of all projects on a machine in the private netw
 - **Address.** It is remembered after the first `--to http://host:port`. If the tool says it is unknown, ask the user. Never write it into the project.
 - **"Already at version N"** means someone else published in between. `pull` into a temporary directory, merge their changes into the model here, then publish with `--force`. Never use `--force` without having compared.
 - **After `pull`**, `glossary:` in `model.yaml` points to the copy next to it; the comment on that line says where it was. Restore it when you move the files back into the project.
+- **The gallery's MCP tools** (`search_concepts`, `read_diagram`, `save_diagram`, …), if you have them: use `search_concepts` to look up terms at any time. Change a diagram through `save_diagram` only when its source files are not in a repository you can edit; otherwise change the files and `publish`, so that both stay the same.
 - **Never put a company model anywhere public**, such as GitHub Pages or a public repository, unless the user names the model and the place.
 
 ## Report

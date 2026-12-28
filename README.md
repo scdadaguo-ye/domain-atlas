@@ -86,7 +86,7 @@ Everything else is in the [format reference](skills/domain-atlas/references/form
 | `domain-atlas build <dir>... [-o <output dir>]` | Generate the web page; several directories become one page with a domain switcher. Add `--svg` or `--mermaid` for those files too |
 | `domain-atlas check <dir>...` | Check only; exits with 1 if something must be fixed, so it works in CI |
 | `domain-atlas import <old.svg> <glossary.md> -o <dir>` | Convert an early hand-drawn SVG to YAML (Chinese diagrams only) |
-| `domain-atlas serve <data dir>` | Run a gallery for all your diagrams, see below |
+| `domain-atlas serve <data dir>` | Run a gallery for all your diagrams, also usable by AI tools over MCP, see below |
 | `domain-atlas publish <dir>...` | Send a diagram and its source files to the gallery |
 | `domain-atlas pull <project/diagram> [-o <dir>]` | Fetch the source files back to continue editing |
 
@@ -113,6 +113,24 @@ domain-atlas pull my-project/shop
 - There is no login: anyone who can reach the machine can view and publish. Keep it in a private network. `publish` refuses public addresses.
 - For a public site, build the page and host the HTML file anywhere, as this repository does with GitHub Pages.
 
+### Connecting AI tools (MCP)
+
+A running gallery is also an MCP server, at `/mcp`. Add it to any tool that supports MCP over HTTP; there is nothing to install on that computer:
+
+```json
+{ "mcpServers": { "domain-atlas": { "type": "http", "url": "http://192.168.1.20:8090/mcp" } } }
+```
+
+| Tool | What the agent uses it for |
+|---|---|
+| `search_concepts` | Look up what a term means in all your models, including names you should not use |
+| `read_diagram` | Read the source files of a diagram |
+| `drawing_guide` | Learn the file format and the modelling rules |
+| `check_diagram` | Try a change without saving it |
+| `save_diagram` | Save it as a new version and get the address of the web page |
+
+The agent sends only the lines it changes. A save based on an outdated version is refused, and older versions are kept. If the source files of a diagram live in a code repository, keep changing them there; the gallery is for reading, and for diagrams that have no repository.
+
 ## Letting an AI agent write it
 
 The package includes a skill that teaches an agent to work out the model from code and documents, write the YAML, then check and correct it. Link it into any tool that supports skill directories, such as Claude Code:
@@ -137,7 +155,7 @@ npm test
 
 The website is in `site/`: `npm run site` writes it to `_site/`, with the diagram and definitions taken from `examples/`.
 
-The code is in `src/`: `model` reads the YAML → `layout` and `route` compute positions and lines → `concepts` links the glossary → `svg`, `mermaid` and `page/` write the output. Colours and font sizes are all in `style.mjs`. Messages are written in both languages where they are used: `t('中文', 'English')`. Code comments are in Chinese.
+The code is in `src/`: `model` reads the YAML → `layout` and `route` compute positions and lines → `concepts` links the glossary → `svg`, `mermaid` and `page/` write the output. `render` puts these steps together for the command line and the gallery. `gallery` is the gallery server, `mcp` its interface for AI tools; the gallery's pages are a React app in `web/` (`npm run build`). Colours and font sizes are all in `style.mjs`. Messages are written in both languages where they are used: `t('中文', 'English')`. Code comments are in Chinese.
 
 The line-routing rules (horizontal and vertical only, separate attachment points, no crossing boxes, no overlaps) are based on the diagram-design skill (MIT). The page style draws on the public design analyses at [getdesign.md](https://getdesign.md).
 
