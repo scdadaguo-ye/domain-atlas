@@ -10,7 +10,7 @@
 
 - **图和词表是一体的**：定义写在 `GLOSSARY.md`，图上直接能查；用了禁用叫法、枚举缺释义会提示。
 - **只写内容，不管坐标**：框多大、线怎么走由工具算。摆好的位置会存下来，改内容不会打乱排版。
-- **结果是一个 HTML 文件**：双击就能开，可以直接发给别人；同时导出 SVG 和 Mermaid。
+- **结果是一个 HTML 文件**：双击就能开，可以直接发给别人；需要时也能导出 SVG 和 Mermaid。
 - **中英文都支持**：图例、网页和提示跟着模型的语言走，关键词两种写法都认。
 - **不依赖 AI，也不联网**：同一份 YAML 画出来的图永远一样。想让 AI 代写，装上自带的技能就行。
 
@@ -44,15 +44,37 @@ ln -s "$(npm root -g)/ddd-atlas/skills/domain-atlas" ~/.claude/skills/domain-atl
 | 命令 | 作用 |
 |---|---|
 | `domain-atlas init <目录>` | 新建例子 |
-| `domain-atlas build <目录>... [-o 输出目录]` | 生成网页、SVG、Mermaid；给多个目录就合成一个网页，可以切换领域 |
+| `domain-atlas build <目录>... [-o 输出目录]` | 生成网页；给多个目录就合成一个网页，可以切换领域。要 SVG、Mermaid 就加 `--svg`、`--mermaid` |
 | `domain-atlas check <目录>...` | 只检查；有必须改的问题时退出码是 1，可以放进 CI |
 | `domain-atlas import <旧图.svg> <词表.md> -o <目录>` | 把早期手画的 SVG 转成 YAML |
+| `domain-atlas serve <数据目录>` | 开一个图库，收集所有项目的图，见下 |
+| `domain-atlas publish <目录>...` | 把图和源文件发布到图库 |
+| `domain-atlas pull <项目/图> [-o 目录]` | 从图库取回源文件接着改 |
 
 `build` 可以加 `--theme classic` 换成线框外观。命令行提示默认跟随系统语言，可以用 `--lang zh` 或 `--lang en` 指定。
 
+## 团队图库
+
+很多项目都在画图时，可以把它们收到内网的一台机器上。大家能看图、看和下载源文件、翻历史版本。
+
+```bash
+# 在那台机器上：数据就是 ./atlas-data 里的普通文件，不用数据库
+domain-atlas serve ./atlas-data --host 0.0.0.0 --port 8090
+
+# 在项目里：地址只用写一次，之后记在你自己电脑上
+domain-atlas publish docs/domain-model --to http://192.168.1.20:8090
+
+# 换台电脑：取回来，改完再发布
+domain-atlas pull my-project/shop
+```
+
+- 别人在你之后更新过，`publish` 会停下来提醒，不会直接盖掉。
+- 没有登录：能连上这台机器的人都能看、能发布，所以要放在内网。`publish` 会拒绝公网地址。
+- 想公开展示，就 `build` 出 HTML，放到任何能放网页的地方；本仓库用的是 GitHub Pages。
+
 ## 和 Mermaid 有什么不同
 
-Mermaid 是通用画图工具；这里只画领域模型，但懂聚合、枚举、约束和词表，位置也由你定。两者可以一起用：每次生成都会带一份 Mermaid，贴到 GitHub 之类的地方。
+Mermaid 是通用画图工具；这里只画领域模型，但懂聚合、枚举、约束和词表，位置也由你定。两者可以一起用：`build --mermaid` 会另外生成一份 Mermaid，贴到 GitHub 之类的地方。
 
 ## 参与开发
 

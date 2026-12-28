@@ -10,7 +10,7 @@ Describe a DDD domain model in YAML and get a **clickable domain model diagram**
 
 - **Diagram and glossary are one thing.** Definitions live in `GLOSSARY.md` and are looked up right on the diagram. Discouraged names and undocumented enum values are reported.
 - **Write content, not coordinates.** Box sizes and line routing are computed. Positions are saved, so editing the model does not reshuffle the diagram.
-- **The result is a single HTML file.** Double-click to open it, or send it to someone. SVG and Mermaid are exported too.
+- **The result is a single HTML file.** Double-click to open it, or send it to someone. SVG and Mermaid are available on request.
 - **English and Chinese.** Legend, web page and messages follow the language of the model.
 - **No AI and no network needed.** The same files always give the same diagram. If you want an AI agent to write the YAML, a skill is included.
 
@@ -22,7 +22,7 @@ Requires Node.js 22 or later.
 npm install -g ddd-atlas           # the package is ddd-atlas, the command is domain-atlas
 
 domain-atlas init shop --lang en   # creates the example shown above
-domain-atlas build shop            # writes shop/dist/shop.html, .svg and .mmd
+domain-atlas build shop            # writes shop/dist/shop.html
 ```
 
 Then edit `shop/model.yaml` and `shop/GLOSSARY.md` and build again. In VS Code, the YAML extension (redhat.vscode-yaml) gives you completion and error checking as you type.
@@ -83,11 +83,33 @@ Everything else is in the [format reference](skills/domain-atlas/references/form
 | Command | What it does |
 |---|---|
 | `domain-atlas init <dir>` | Create an example |
-| `domain-atlas build <dir>... [-o <output dir>]` | Generate the web page, SVG and Mermaid; several directories become one page with a domain switcher |
+| `domain-atlas build <dir>... [-o <output dir>]` | Generate the web page; several directories become one page with a domain switcher. Add `--svg` or `--mermaid` for those files too |
 | `domain-atlas check <dir>...` | Check only; exits with 1 if something must be fixed, so it works in CI |
 | `domain-atlas import <old.svg> <glossary.md> -o <dir>` | Convert an early hand-drawn SVG to YAML (Chinese diagrams only) |
+| `domain-atlas serve <data dir>` | Run a gallery for all your diagrams, see below |
+| `domain-atlas publish <dir>...` | Send a diagram and its source files to the gallery |
+| `domain-atlas pull <project/diagram> [-o <dir>]` | Fetch the source files back to continue editing |
 
 Add `--theme classic` to `build` for a wireframe look. Messages follow the system language; use `--lang en` or `--lang zh` to choose.
+
+## A gallery for your team
+
+If you draw diagrams in many projects, collect them on one machine in your private network. Everyone there can browse the diagrams, read and download the source files, and look at older versions.
+
+```bash
+# on the machine: data is kept as plain files in ./atlas-data, no database
+domain-atlas serve ./atlas-data --host 0.0.0.0 --port 8090
+
+# in a project: the address is needed once, then remembered on your computer
+domain-atlas publish docs/domain-model --to http://192.168.1.20:8090
+
+# on another computer: fetch, edit, publish again
+domain-atlas pull my-project/shop
+```
+
+- If someone published a newer version in the meantime, `publish` stops instead of replacing it.
+- There is no login: anyone who can reach the machine can view and publish. Keep it in a private network. `publish` refuses public addresses.
+- For a public site, build the page and host the HTML file anywhere, as this repository does with GitHub Pages.
 
 ## Letting an AI agent write it
 
@@ -101,7 +123,7 @@ Then ask for something like "draw the domain model of the order module".
 
 ## How is this different from Mermaid?
 
-Mermaid is a general diagram tool. This one only draws domain models, but it understands aggregates, enums, rules and glossaries, and you decide where things go. They work together: every build also writes a Mermaid file you can paste into GitHub.
+Mermaid is a general diagram tool. This one only draws domain models, but it understands aggregates, enums, rules and glossaries, and you decide where things go. They work together: `build --mermaid` also writes a Mermaid file you can paste into GitHub.
 
 ## Contributing
 

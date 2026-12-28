@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFile, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { relate } from '../src/concepts.mjs';
+import { gallery } from '../src/gallery.mjs';
 import { parseGlossary } from '../src/glossary.mjs';
 import { importSvg } from '../src/import-svg.mjs';
 import { arrange, mergeLayout, readLayout } from '../src/layout.mjs';
@@ -185,12 +186,63 @@ test('英文按整个单词认，折行不丢空格', () => {
   assert.match(issues[0].text, /^"cart" should be "Order"/);
 });
 
+test('图库：发布、取回、冲突、历史版本，且只连内网', async t => {
+  const temp = mkdtempSync(join(tmpdir(), 'gallery-')), cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const server = gallery(join(temp, 'data'), zh => zh);
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const run = (...args) => new Promise(done => {
+    execFile(process.execPath, [cli, ...args], { env: { ...process.env, LC_ALL: 'zh_CN.UTF-8', XDG_CONFIG_HOME: join(temp, 'config') } }, (e, stdout, stderr) => done({ code: e?.code ?? 0, out: stdout + stderr }));
+  });
+  const page = async path => { const res = await fetch(origin + path); return { status: res.status, headers: res.headers, text: await res.text() }; };
+  const edit = (dir, from, to) => writeFileSync(join(dir, 'model.yaml'), readFileSync(join(dir, 'model.yaml'), 'utf8').replace(from, to));
+  const mine = join(temp, 'mine'), other = join(temp, 'other'), copy = join(temp, 'copy');
+  cpSync(new URL('../examples/order', import.meta.url), mine, { recursive: true });
+  assert.match((await page('/')).text, /还没有图/);
+
+  assert.match((await run('publish', mine)).out, /--to/);
+  assert.match((await run('publish', mine, '--to', 'http://8.8.8.8')).out, /公网地址，不发布/);
+  assert.match((await run('publish', mine, '--to', origin)).out, /--as/); // 不在 git 仓库里
+  assert.match((await run('publish', mine, '--to', origin, '--as', '../x')).out, /项目\/图/);
+  assert.match((await run('publish', mine, '--to', origin, '--as', '商城/订单')).out, /已发布版本 1/);
+  assert.match((await run('publish', mine)).out, /没有变化，还是版本 1/);
+
+  cpSync(mine, other, { recursive: true });
+  edit(other, '至少有一个订单行', '至少要有一个订单行');
+  const refused = await run('publish', other, '--as', '商城/订单');
+  assert.deepEqual([refused.code, /已经是版本 1/.test(refused.out)], [1, true]);
+
+  assert.match((await run('pull', '商城/订单', '-o', copy)).out, /已取回版本 1/);
+  assert.match((await run('pull', '商城/订单', '-o', copy)).out, /已经存在/);
+  edit(copy, '已关闭后不能再改', '已关闭后不能再改<b>');
+  assert.match((await run('publish', copy)).out, /已发布版本 2/);
+  edit(mine, 'name: 订单', 'name: 订单中心');
+  assert.match((await run('publish', mine)).out, /已经是版本 2/);
+  assert.match((await run('publish', mine, '--force')).out, /已发布版本 3/);
+
+  const at = `/p/${encodeURIComponent('商城')}/${encodeURIComponent('订单')}`;
+  assert.match((await page('/')).text, /订单中心/);
+  const files = (await page(`${at}/files?v=2`)).text;
+  assert.ok(files.includes('不能再改&lt;b&gt;') && !files.includes('不能再改<b>'));
+  assert.match((await page(`${at}/raw/model.yaml`)).text, /name: 订单中心/);
+  const shown = await page(`${at}/?v=1`);
+  assert.match(shown.text, /这是旧版本 1/);
+  assert.match(shown.headers.get('content-security-policy'), /^sandbox/);
+  for (const bad of ['/p/..%2f..%2fetc/x/', `${at}/raw/meta.json`, `${at}/raw/..%2f..%2fmeta.json`, `${at}/?v=9`, `${at}/?v=../1`, '/p/%2e%2e/config/files', '/nope']) assert.equal((await page(bad)).status, 404, bad);
+  assert.equal((await page('/%zz')).status, 400);
+  for (const body of ['{', 'null', '{}', '{"info":{},"files":{"model.yaml":"x"}}']) assert.equal((await fetch(`${origin}/api/a/b`, { method: 'PUT', body })).status, 400, body);
+  assert.equal((await fetch(`${origin}/api/a/..%2f..%2fb`, { method: 'PUT', body: '{}' })).status, 400);
+});
+
 test('命令行：新建、生成、检查，且不覆盖已有文件', () => {
   const dir = join(mkdtempSync(join(tmpdir(), 'atlas-')), 'shop'), cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'zh_CN.UTF-8' } });
   assert.equal(run('init', dir).status, 0);
   assert.equal(run('build', dir).status, 0);
-  for (const f of ['dist/shop.html', 'dist/shop.svg', 'dist/shop.mmd', 'layout.yaml']) assert.ok(existsSync(join(dir, f)), f);
+  assert.deepEqual(['dist/shop.html', 'dist/shop.svg', 'dist/shop.mmd', 'layout.yaml'].map(f => existsSync(join(dir, f))), [true, false, false, true]);
+  assert.equal(run('build', dir, '--svg', '--mermaid').status, 0);
+  for (const f of ['dist/shop.svg', 'dist/shop.mmd']) assert.ok(existsSync(join(dir, f)), f);
   assert.equal(run('check', dir).status, 0);
   const again = run('init', dir);
   assert.deepEqual([again.status, /已经存在/.test(again.stderr)], [1, true]);

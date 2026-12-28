@@ -1,6 +1,6 @@
 ---
 name: domain-atlas
-description: Draw or change a DDD domain model diagram. Works out bounded contexts, aggregates, entities, value objects, enums, rules and relations from code, documents or a description, writes them as YAML plus a glossary, and generates a clickable web page and SVG. Use for "draw the domain model", "diagram the domain of this module/project", "add a field/class/status to the domain model", "move boxes on the domain diagram", ubiquitous language, and any project that has model.yaml + layout.yaml. 画或修改 DDD 领域模型图：用于「画领域模型」「把这个模块/项目画成领域图」「领域模型加一个字段/类/状态」「调整领域图位置」「把枚举释义做成能点的」。Not for flowcharts, sequence diagrams, deployment diagrams or database ER diagrams. 不用于流程图、时序图、部署图、数据库 ER 图。
+description: Draw or change a DDD domain model diagram. Works out bounded contexts, aggregates, entities, value objects, enums, rules and relations from code, documents or a description, writes them as YAML plus a glossary, and generates a clickable web page. Can publish diagrams to a team gallery and fetch them back. Use for "draw the domain model", "diagram the domain of this module/project", "add a field/class/status to the domain model", "move boxes on the domain diagram", "publish the domain diagram", ubiquitous language, and any project that has model.yaml + layout.yaml. 画或修改 DDD 领域模型图：用于「画领域模型」「把这个模块/项目画成领域图」「领域模型加一个字段/类/状态」「调整领域图位置」「把枚举释义做成能点的」「把领域图发到内网/图库」「从图库取回来接着改」。Not for flowcharts, sequence diagrams, deployment diagrams or database ER diagrams. 不用于流程图、时序图、部署图、数据库 ER 图。
 ---
 
 # Drawing a domain model
@@ -12,7 +12,7 @@ You write the content; the tool draws. **Never write SVG or HTML by hand, and ne
 | `model.yaml` | Classes, fields, rules, relations | Write it |
 | `GLOSSARY.md` | Definitions, names to avoid, meanings of enum values | Write it |
 | `layout.yaml` | Position of each box | Generated; edit only to fix the layout |
-| `dist/` | Web page, SVG, Mermaid | Generated; do not edit |
+| `dist/` | Web page | Generated; do not edit |
 
 **Language.** Write the model and glossary in the language the project uses for its business terms, and report to the user in the user's language. The diagram, web page and messages follow the model.
 
@@ -20,7 +20,8 @@ Before writing, read the full syntax: [references/format.md](references/format.m
 
 ```bash
 node <this skill's directory>/scripts/atlas.mjs check <model dir>   # check; ✗ must be fixed
-node <this skill's directory>/scripts/atlas.mjs build <model dir>   # write to <model dir>/dist
+node <this skill's directory>/scripts/atlas.mjs build <model dir>   # write the web page to <model dir>/dist
+                                                                    # add --svg or --mermaid only if the user asks for them
 # if the script cannot find its dependencies, use domain-atlas check / build
 ```
 
@@ -75,10 +76,24 @@ Edit `layout.yaml` in three cases only: `check` reports ✗ layout, you can see 
 - Put related boxes side by side or one above the other, at least 60 apart, more if the relation has a long label. Then the line is straight and has room for multiplicities and label.
 - To have the tool place a box again, delete its entries under `classes` and `rules`.
 
+## The gallery
+
+A gallery collects the diagrams of all projects on a machine in the private network. Use it only when the user asks to publish, or to continue a diagram that is not in the current project.
+
+```bash
+… atlas.mjs publish <model dir>                    # name in the gallery: <repository>/<model id>
+… atlas.mjs pull <project/diagram> -o <new dir>    # fetch the source files
+```
+
+- **Address.** It is remembered after the first `--to http://host:port`. If the tool says it is unknown, ask the user. Never write it into the project.
+- **"Already at version N"** means someone else published in between. `pull` into a temporary directory, merge their changes into the model here, then publish with `--force`. Never use `--force` without having compared.
+- **After `pull`**, `glossary:` in `model.yaml` points to the copy next to it; the comment on that line says where it was. Restore it when you move the files back into the project.
+- **Never put a company model anywhere public**, such as GitHub Pages or a public repository, unless the user names the model and the place.
+
 ## Report
 
 In a few sentences:
 
-- Where the web page is, how many classes and relations it has.
+- Where the web page is (and its gallery address if published), how many classes and relations it has.
 - **What you decided**: what you inferred from the sources, e.g. which class you made an aggregate root and why.
 - **What needs confirming**: meanings to be confirmed, contradictions in the sources, messages you left in place.
