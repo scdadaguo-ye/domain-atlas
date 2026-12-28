@@ -85,6 +85,21 @@
   .spotlight:hover::after { opacity: 1; }
 }
 
+/* 玻璃只给搜索弹窗：它临时浮在图上，底下的颜色透得出来。要长时间读的卡片和代码不用 */
+.glass {
+  --muted-foreground: #514d49; --accent: rgb(0 0 0 / .07); --muted: rgb(0 0 0 / .07); --input: rgb(0 0 0 / .12); /* 底下可能很花，灰字和选中底色都加重 */
+  background: rgb(255 255 255 / .8); backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .6), 0 0 0 1px rgb(0 0 0 / .08), 0 24px 64px -12px rgb(0 0 0 / .28);
+}
+.dark .glass {
+  --muted-foreground: #c4bfb9; --accent: rgb(255 255 255 / .12); --muted: rgb(255 255 255 / .12); --input: rgb(255 255 255 / .16);
+  background: rgb(37 36 35 / .84);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 0 0 1px rgb(0 0 0 / .4), 0 24px 64px -12px rgb(0 0 0 / .6);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .dark .glass { background: var(--popover); backdrop-filter: none; }
+}
+
 .shiki, .shiki span { color: var(--shiki-light); background: none !important; }
 .dark .shiki, .dark .shiki span { color: var(--shiki-dark); }
 

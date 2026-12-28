@@ -161,6 +161,8 @@ const boundsOf = o => {
 const refsOnDiagram = key => svg.querySelectorAll(`.word[data-ref="${CSS.escape(key)}"]`);
 
 function coverWords() {
+  // 嵌在别的网页里还没露面时，浏览器不排版，量不到字；等真正画出来再盖
+  if (!svg.querySelector('text')?.getNumberOfChars()) { const waiting = svg; requestAnimationFrame(() => { if (waiting === svg) coverWords(); }); return; }
   for (const text of svg.querySelectorAll('[data-t]')) for (const [from, to, ref] of model.covers[text.dataset.t].toReversed()) {
     const a = text.getExtentOfChar(from), b = text.getExtentOfChar(to - 1);
     const word = shape('rect', { class: 'word', x: a.x, y: a.y, width: b.x + b.width - a.x, height: a.height, 'data-ref': ref });

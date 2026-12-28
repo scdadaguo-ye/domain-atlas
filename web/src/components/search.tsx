@@ -18,10 +18,10 @@ export function Search({ diagrams, open, onOpenChange }: { diagrams: Diagram[]; 
   return (
     <Base.Root open={open} onOpenChange={change}>
       <Base.Portal>
-        <Base.Backdrop className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
-        <Base.Popup className="fixed top-[16vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border bg-popover shadow-2xl outline-none">
+        <Base.Backdrop className="fixed inset-0 z-50 bg-black/10 dark:bg-black/40" />
+        <Base.Popup className="glass fixed top-[16vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl outline-none">
           <Base.Title className="sr-only">{t("搜索", "Search")}</Base.Title>
-          <Command shouldFilter={false} loop>
+          <Command shouldFilter={false} loop className="bg-transparent">
             <CommandInput placeholder={t("搜项目或概念", "Search projects or concepts")} value={query} onValueChange={setQuery} />
             <CommandList className="max-h-[50vh]">
               <CommandEmpty>{t(`没有找到“${query.trim()}”`, `Nothing matches “${query.trim()}”`)}</CommandEmpty>
