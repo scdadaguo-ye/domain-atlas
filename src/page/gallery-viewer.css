@@ -1,23 +1,24 @@
 /* 图页面在图库里打开时叠加的外观，盖在 paper.css 上面。图本身不动。 */
-:root { --pen: #76b900; --hair: #ccc; --desk: #f7f7f7; --soft: #666; --lift: none; font-family: Inter, Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
-body { padding-top: 48px; }
-:focus-visible, .bar :focus-visible { outline-color: #000; }
+:root { --ink: #262626; --charcoal: #262626; --soft: #595959; --hair: #e8e8e8; --desk: #f5f5f5; --pen: #0070d5; --lift: 0 8px 16px rgb(0 0 0 / .1); font-family: "Open Sans", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body { padding-top: 56px; }
 
-.gallery-bar { position: fixed; inset: 0 0 auto; height: 48px; display: flex; align-items: center; gap: 24px; padding-inline: 20px; background: #000; color: rgb(255 255 255 / .7); font-size: 15px; white-space: nowrap; }
-.gallery-bar a { color: #fff; font-weight: 700; text-decoration: none; }
-.gallery-bar a:hover { text-decoration: underline 2px #76b900; }
-.gallery-bar a:last-child { margin-left: auto; }
+.gallery-bar { position: fixed; inset: 0 0 auto; height: 56px; display: flex; align-items: center; gap: 20px; padding-inline: 24px; background: #fff; border-bottom: 1px solid var(--hair); color: var(--soft); font-size: 14px; white-space: nowrap; }
+.gallery-bar a { color: var(--ink); text-decoration: none; }
+.gallery-bar a:first-child { font-size: 16px; font-weight: 600; }
+.gallery-bar a:hover { color: var(--pen); }
+.gallery-bar a:last-child { margin-left: auto; padding: 5px 16px; border: 1px solid var(--ink); border-radius: 64px; }
+.gallery-bar a:last-child:hover { background: var(--ink); color: #fff; }
 .gallery-bar span { overflow: hidden; text-overflow: ellipsis; }
-.gallery-bar :focus-visible { outline-color: #76b900; }
+.gallery-bar .old { color: #be4e04; }
 
-aside { margin: 0; border: 0; border-left: 1px solid var(--hair); border-radius: 0; }
-.tools button, .tools #enums, .bar input, .bar select, #tip, .rules, .tag, s, .glyph, .crumbs a, .index li a, .found a, .pairs dt.on, .pairs dd.on { border-radius: 2px; }
-.tools button:active { color: inherit; }
-.bar input, .bar select { height: 40px; border-color: var(--hair); }
-#tip { box-shadow: none; border-color: #000; }
-
-a { text-decoration: underline 2px #76b900; }
-a:hover, a.hot { color: inherit; text-decoration-color: currentColor; }
-.pairs .on { background: rgb(118 185 0 / .16); }
+aside { margin: 0; border: 0; border-left: 1px solid var(--hair); border-radius: 0; box-shadow: none; }
+.tools button { height: 40px; border-color: transparent; }
+#out { border-radius: 60px 0 0 60px; padding-left: 16px; }
+#in { border-radius: 0 60px 60px 0; padding-right: 16px; }
+.tools #enums { border-radius: 60px; border-color: transparent; padding-inline: 20px; }
+.bar input, .bar select { height: 40px; border-color: #d9d9d9; }
+.card h1, .index h1 { font-weight: 600; }
+.rules { background: #f7f9fa; }
+#tip { box-shadow: var(--lift); }
 
 @media (max-width: 820px) { aside { border-left: 0; border-top: 1px solid var(--hair); } }

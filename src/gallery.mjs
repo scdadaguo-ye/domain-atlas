@@ -46,23 +46,25 @@ export function gallery(root, t) {
   const when = time => new Date(time).toLocaleString('sv-SE').slice(0, 16);
   const url = (m, rest = '', version) => `/p/${encodeURIComponent(m.project)}/${encodeURIComponent(m.id)}/${rest}${version ? `?v=${version}` : ''}`;
   const title = t('领域图库', 'Domain gallery');
-  const page = (name, header, main) => `<!doctype html>
+  const nav = `<nav class="bar" aria-label="${t('位置', 'Breadcrumb')}"><a href="/">${title}</a></nav>`;
+  const page = (name, body) => `<!doctype html>
 <html lang="${t('zh-CN', 'en')}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(name)}</title><style>${styles}</style></head>
-<body><header class="chapter"><div class="wrap">${header}</div></header><main class="wrap">${main}</main></body>
+<body>${body}</body>
 </html>`;
 
   function home() {
     const list = all(), projects = new Set(list.map(m => m.project)).size;
-    const header = `<h1>${title}</h1><p>${list.length ? t(`${projects} 个项目，${list.length} 张图`, `Projects: ${projects}, diagrams: ${list.length}`) : t('还没有图', 'Nothing here yet')}</p>`;
-    const card = m => `<article class="card">
-<img src="${url(m, 'preview.svg', m.version)}" alt="" loading="lazy">
-<hgroup><h2><a class="card-link" href="${url(m)}">${escape(m.name)}</a></h2><p>${escape(m.project)}</p></hgroup>
-<p>${escape(m.intro || m.summary)}</p>
-<footer><span>${when(m.time)}<br>${escape(m.author)}</span><a href="${url(m, 'files')}">${t('源文件和历史', 'Files and history')}</a></footer>
+    const header = `<header class="head"><h1>${title}</h1><p>${list.length ? t(`${projects} 个项目，${list.length} 张图`, `Projects: ${projects}, diagrams: ${list.length}`) : t('还没有图', 'Nothing here yet')}</p></header>`;
+    const hidden = m => `<span class="sr">${t('：', ': ')}${escape(m.name)}</span>`; // 每块的按钮字都一样，读屏时要能分清
+    const tile = m => `<article class="tile">
+<hgroup><p>${escape(m.project)}</p><h2>${escape(m.name)}</h2></hgroup>
+<div class="about"><p>${escape(m.intro || m.summary)}</p><small>${when(m.time)} · ${escape(m.author)}</small></div>
+<footer><a class="pill main" href="${url(m)}">${t('打开图', 'Open diagram')}${hidden(m)}</a><a class="pill" href="${url(m, 'files')}">${t('源文件和历史', 'Files and history')}${hidden(m)}</a></footer>
+<a href="${url(m)}" tabindex="-1" aria-hidden="true"><img src="${url(m, 'preview.svg', m.version)}" alt="" loading="lazy"></a>
 </article>`;
-    return page(title, header, list.length ? `<div class="cards">${list.map(card).join('')}</div>`
-      : `<p>${t('在有 model.yaml 的目录运行下面的命令，图就会出现在这里。', 'Run this in a directory that has a model.yaml, and the diagram shows up here.')}</p><p class="command"><code>domain-atlas publish .</code></p>`);
+    return page(title, header + (list.length ? `<main class="tiles">${list.map(tile).join('')}</main>`
+      : `<main class="empty"><p>${t('在有 model.yaml 的目录运行下面的命令，图就会出现在这里。', 'Run this in a directory that has a model.yaml, and the diagram shows up here.')}</p><p class="command"><code>domain-atlas publish .</code></p></main>`));
   }
 
   const ABOUT = {
@@ -79,18 +81,19 @@ export function gallery(root, t) {
     };
     const history = versions(m.project, m.id).map(v => meta(m.project, m.id, v)).map(h => `<tr${h.version === m.version ? ' aria-current="true"' : ''}>
 <th scope="row">${h.version}</th><td>${when(h.time)}<br>${escape(h.author)}</td><td><a href="${url(m, '', h.version === latest ? undefined : h.version)}">${t('图', 'Diagram')}</a> <a href="${url(m, 'files', h.version === latest ? undefined : h.version)}">${t('文件', 'Files')}</a></td></tr>`).join('');
-    const header = `<nav aria-label="${t('位置', 'Breadcrumb')}"><a href="/">${title}</a></nav><h1>${escape(m.name)}</h1>
-<p>${escape(m.project)} · ${t(`版本 ${m.version}`, `version ${m.version}`)}${old ? t('（旧版本）', ' (old)') : ''} · ${escape(m.summary)}</p><a class="button" href="${url(m, '', pinned)}">${t('打开图', 'Open diagram')}</a>`;
-    return page(`${m.name} · ${title}`, header, `<div class="split"><div><h2>${t('源文件', 'Source files')}</h2>${[...SOURCES, 'index.html'].map(row).join('')}</div>
+    const header = `${nav}<header class="head">${old ? `<p class="old">${t('旧版本', 'Old version')}</p>` : ''}<h1>${escape(m.name)}</h1>
+<p>${escape(m.project)} · ${t(`版本 ${m.version}`, `version ${m.version}`)}</p><a class="pill main" href="${url(m, '', pinned)}">${t('打开图', 'Open diagram')}</a></header>`;
+    const specs = m.summary.split(/，|, /).map(s => s.match(/^(.+) (\d+)$/)).filter(Boolean).map(([, what, n]) => `<div><dt>${escape(what)}</dt><dd>${n}</dd></div>`).join('');
+    return page(`${m.name} · ${title}`, `${header}<main><dl class="specs">${specs}</dl><div class="split"><div><h2>${t('源文件', 'Source files')}</h2>${[...SOURCES, 'index.html'].map(row).join('')}</div>
 <div><h2>${t('接着改', 'Continue editing')}</h2><p>${t('项目在本地就直接改，改完再发布一次。不在本地，用这条命令取回最新的源文件：', 'Edit the project if you have it, then publish again. Otherwise fetch the latest source files with:')}</p>
 <p class="command"><code>domain-atlas pull ${escape(`${m.project}/${m.id}`)}</code></p>
-<h2>${t('历史版本', 'History')}</h2><table><thead><tr><th scope="col">${t('版本', 'Version')}</th><th scope="col">${t('发布', 'Published')}</th><th scope="col">${t('查看', 'View')}</th></tr></thead><tbody>${history}</tbody></table></div></div>`);
+<h2>${t('历史版本', 'History')}</h2><table><thead><tr><th scope="col">${t('版本', 'Version')}</th><th scope="col">${t('发布', 'Published')}</th><th scope="col">${t('查看', 'View')}</th></tr></thead><tbody>${history}</tbody></table></div></div></main>`);
   }
 
   // 图页面原样保存，显示时才加上图库的外观和顶栏
   function diagram(m, latest) {
     const old = m.version !== latest;
-    const bar = `<nav class="gallery-bar"><a href="/">${title}</a><span>${escape(m.project)}</span>${old ? `<a href="${url(m)}">${t(`这是旧版本 ${m.version}，看最新的`, `Old version ${m.version}, see the latest`)}</a>` : ''}<a href="${url(m, 'files', old ? m.version : undefined)}">${t('源文件和历史', 'Files and history')}</a></nav>`;
+    const bar = `<nav class="gallery-bar"><a href="/">${title}</a><span>${escape(m.project)}</span>${old ? `<a class="old" href="${url(m)}">${t(`这是旧版本 ${m.version}，看最新的`, `Old version ${m.version}, see the latest`)}</a>` : ''}<a href="${url(m, 'files', old ? m.version : undefined)}">${t('源文件和历史', 'Files and history')}</a></nav>`;
     return readFileSync(file(m.project, m.id, m.version, 'index.html'), 'utf8')
       .replace('</head>', () => `<style>${viewer}</style></head>`).replace('<body>', () => `<body>${bar}`);
   }
@@ -155,7 +158,7 @@ export function gallery(root, t) {
       const status = e.status ?? 500, message = e instanceof Refused ? e.message : t('服务器出错了', 'server error');
       const api = req.url.startsWith('/api/');
       res.writeHead(status, { 'Content-Type': `${api ? 'application/json' : 'text/html'}; charset=utf-8`, 'Content-Security-Policy': PLAIN, Connection: 'close' })
-        .end(api ? JSON.stringify({ error: message, ...e.more }) : page(message, `<nav><a href="/">${title}</a></nav><h1>${escape(message)}</h1>`, ''));
+        .end(api ? JSON.stringify({ error: message, ...e.more }) : page(message, `${nav}<main class="head"><h1>${escape(message)}</h1></main>`));
     }
   });
 }
