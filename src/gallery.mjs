@@ -1,23 +1,42 @@
-// 图库：收集各项目发布上来的图和源文件，给内网浏览。只用 Node 自带模块，数据就是硬盘上的目录：
+// 图库：收集各项目发布上来的图和源文件，给内网浏览。服务端只用 Node 自带模块，数据就是硬盘上的目录：
 // <数据目录>/<项目>/<图>/<版本号>/{meta.json, 各文件}。每次发布都是新目录，旧版本不动。
+// 页面是 web/ 里的前端构建出来的静态文件，它从 /data/ 读数据。
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { InputError } from './model.mjs';
 import { escape } from './svg.mjs';
 
 export const SOURCES = ['model.yaml', 'GLOSSARY.md', 'layout.yaml'];
 const FILES = [...SOURCES, 'index.html', 'preview.svg'];
 export const NAME = /^[\p{L}\p{N}][\p{L}\p{N}._-]{0,79}$/u; // 会变成目录名，不能含斜杠，也不能以点开头
 const LIMIT = 20 * 1024 * 1024;
-const css = name => readFileSync(new URL(`page/${name}.css`, import.meta.url), 'utf8');
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+
+const stats = summary => String(summary).split(/，|, /).map(s => s.match(/^(.+) (\d+)$/)).filter(Boolean).map(([, label, n]) => ({ label, value: Number(n) }));
+
+// 从发布上来的网页里读出概念，给搜索用。网页是别人传的，读不懂就当没有
+function described(page) {
+  try {
+    const [model] = JSON.parse(page.match(/id="data">([\s\S]*?)<\/script>/)[1]);
+    const concepts = Object.entries(model.concepts).filter(([, c]) => ['box', 'enum', 'term'].includes(c.kind))
+      .map(([key, c]) => ({ key, name: String(c.name), kind: c.kind, about: (c.term?.def ?? []).map(s => s[0]).join('').slice(0, 80) }));
+    return { model: String(model.id), concepts };
+  } catch { return { model: '', concepts: [] }; }
+}
 
 class Refused extends Error {
   constructor(status, message, more) { super(message); Object.assign(this, { status, more }); }
 }
 
-export function gallery(root, t) {
-  const styles = css('gallery'), viewer = css('gallery-viewer');
+export function gallery(root, t, web = fileURLToPath(new URL('../web/dist', import.meta.url))) {
+  if (!existsSync(join(web, 'index.html'))) throw new InputError([t('图库页面还没构建，先在工具目录运行：npm run build', 'the gallery page is not built; run this in the tool directory: npm run build')]);
+  const site = t('领域图库', 'Domain gallery');
+  const shell = readFileSync(join(web, 'index.html'), 'utf8')
+    .replace('lang="zh-CN"', `lang="${t('zh-CN', 'en')}"`).replace(/<title>.*<\/title>/, () => `<title>${site}</title>`);
+  const assets = new Set(readdirSync(join(web, 'assets'))); // 只发这些名字的文件，地址里拼不出别的
   const folders = path => existsSync(path) ? readdirSync(path, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name) : [];
   const versions = (project, id) => folders(join(root, project, id)).filter(n => /^\d+$/.test(n)).map(Number).sort((a, b) => b - a);
   const file = (project, id, version, name) => join(root, project, id, String(version), name);
@@ -41,84 +60,50 @@ export function gallery(root, t) {
     return { version };
   }
 
-  // ---------- 页面 ----------
+  // ---------- 页面数据 ----------
 
-  const when = time => new Date(time).toLocaleString('sv-SE').slice(0, 16);
-  const url = (m, rest = '', version) => `/p/${encodeURIComponent(m.project)}/${encodeURIComponent(m.id)}/${rest}${version ? `?v=${version}` : ''}`;
-  const title = t('领域图库', 'Domain gallery');
-  const nav = `<nav class="bar" aria-label="${t('位置', 'Breadcrumb')}"><a href="/">${title}</a></nav>`;
-  const page = (name, body) => `<!doctype html>
-<html lang="${t('zh-CN', 'en')}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(name)}</title><style>${styles}</style></head>
-<body>${body}</body>
-</html>`;
-
-  function home() {
-    const list = all(), projects = new Set(list.map(m => m.project)).size;
-    const header = `<header class="hero"><h1>${title}</h1><p>${list.length ? t(`${projects} 个项目，${list.length} 张图`, `Projects: ${projects}, diagrams: ${list.length}`) : t('还没有图', 'Nothing here yet')}</p></header>`;
-    // 每张卡片的链接字都一样，读屏时要能分清是哪张
-    const card = m => `<article class="card">
-<img src="${url(m, 'preview.svg', m.version)}" alt="" loading="lazy">
-<hgroup><h2><a class="card-link" href="${url(m)}">${escape(m.name)}</a></h2><p>${escape(m.project)}</p></hgroup>
-<p>${escape(m.intro || m.summary)}</p>
-<footer><span>${when(m.time)}<br>${escape(m.author)}</span><a class="button ghost" href="${url(m, 'files')}">${t('源文件和历史', 'Files and history')}<span class="sr">${t('：', ': ')}${escape(m.name)}</span></a></footer>
-</article>`;
-    return page(title, header + (list.length ? `<main class="wrap cards">${list.map(card).join('')}</main>`
-      : `<main class="wrap empty"><p>${t('在有 model.yaml 的目录运行下面的命令，图就会出现在这里。', 'Run this in a directory that has a model.yaml, and the diagram shows up here.')}</p><p class="command"><code>domain-atlas publish .</code></p></main>`));
-  }
-
-  const ABOUT = {
-    'model.yaml': t('类、字段、约束、关系', 'Classes, fields, rules, relations'), 'GLOSSARY.md': t('词表：定义、禁用叫法、枚举释义', 'Glossary: definitions, names to avoid, enum values'),
-    'layout.yaml': t('每个框的位置', 'Position of each box'), 'index.html': t('生成的网页，下载后双击就能看', 'Generated page, opens on its own after download'),
+  const concepts = new Map(); // 版本写下就不变，读一次就够
+  const conceptsOf = (project, id, version) => {
+    const page = file(project, id, version, 'index.html');
+    if (!concepts.has(page)) concepts.set(page, described(readFileSync(page, 'utf8')));
+    return concepts.get(page);
   };
-  function files(m, latest) {
-    const old = m.version !== latest, pinned = old ? m.version : undefined;
-    const size = text => `${Math.max(1, Math.round(Buffer.byteLength(text) / 1024))} KB`;
-    const row = name => {
-      const text = readFileSync(file(m.project, m.id, m.version, name), 'utf8');
-      return `<section class="file"><h3>${name}</h3><p>${ABOUT[name]}</p><a href="${url(m, `raw/${name}`, pinned)}" download="${name}">${t('下载', 'Download')}<span> ${size(text)}</span></a>${
-        name === 'index.html' ? '' : `<details><summary>${t('查看内容', 'Show content')}</summary><pre tabindex="0">${escape(text)}</pre></details>`}</section>`;
-    };
-    const history = versions(m.project, m.id).map(v => meta(m.project, m.id, v)).map(h => `<tr${h.version === m.version ? ' aria-current="true"' : ''}>
-<th scope="row">${h.version}</th><td>${when(h.time)}<br>${escape(h.author)}</td><td><a href="${url(m, '', h.version === latest ? undefined : h.version)}">${t('图', 'Diagram')}</a> <a href="${url(m, 'files', h.version === latest ? undefined : h.version)}">${t('文件', 'Files')}</a></td></tr>`).join('');
-    const header = `${nav}<header class="wrap title"><div><h1>${escape(m.name)}</h1>
-<p>${escape(m.project)} · ${t(`版本 ${m.version}`, `version ${m.version}`)}${old ? ` · <span class="old">${t('旧版本', 'old version')}</span>` : ''}</p></div><a class="button" href="${url(m, '', pinned)}">${t('打开图', 'Open diagram')}</a></header>`;
-    const specs = m.summary.split(/，|, /).map(s => s.match(/^(.+) (\d+)$/)).filter(Boolean).map(([, what, n]) => `<div><dt>${escape(what)}</dt><dd>${n}</dd></div>`).join('');
-    return page(`${m.name} · ${title}`, `${header}<main class="wrap"><dl class="specs">${specs}</dl><div class="split"><div><h2>${t('源文件', 'Source files')}</h2><div class="panel">${[...SOURCES, 'index.html'].map(row).join('')}</div></div>
-<div><h2>${t('接着改', 'Continue editing')}</h2><p>${t('项目在本地就直接改，改完再发布一次。不在本地，用这条命令取回最新的源文件：', 'Edit the project if you have it, then publish again. Otherwise fetch the latest source files with:')}</p>
-<p class="command"><code>domain-atlas pull ${escape(`${m.project}/${m.id}`)}</code></p>
-<h2>${t('历史版本', 'History')}</h2><div class="panel"><table><thead><tr><th scope="col">${t('版本', 'Version')}</th><th scope="col">${t('发布', 'Published')}</th><th scope="col">${t('查看', 'View')}</th></tr></thead><tbody>${history}</tbody></table></div></div></div></main>`);
-  }
-
-  // 图页面原样保存，显示时才加上图库的外观和顶栏
-  function diagram(m, latest) {
-    const old = m.version !== latest;
-    const bar = `<nav class="gallery-bar"><a href="/">${title}</a><span>${escape(m.project)}</span>${old ? `<a class="old" href="${url(m)}">${t(`这是旧版本 ${m.version}，看最新的`, `Old version ${m.version}, see the latest`)}</a>` : ''}<a href="${url(m, 'files', old ? m.version : undefined)}">${t('源文件和历史', 'Files and history')}</a></nav>`;
-    return readFileSync(file(m.project, m.id, m.version, 'index.html'), 'utf8')
-      .replace('</head>', () => `<style>${viewer}</style></head>`).replace('<body>', () => `<body>${bar}`);
-  }
+  const index = () => all().map(({ project, id, version }) => ({
+    project, id, ...conceptsOf(project, id, version),
+    versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, time: m.time, stats: stats(m.summary) })),
+  }));
 
   // ---------- 请求 ----------
 
-  const PLAIN = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
-  // 别人上传的网页关进沙箱：能运行自己的脚本，但碰不到这台机器上其他服务的登录状态
+  const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+  const APP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'";
+  // 别人上传的网页和图关进沙箱：能运行自己的脚本，但碰不到这台机器上其他服务的登录状态
   const SANDBOX = 'sandbox allow-scripts allow-popups';
-  const html = (body, policy = PLAIN) => ({ type: 'text/html', body, policy });
+  const PICTURE = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
-  function get(path, wanted) {
-    if (path.length === 0) return html(home());
-    const [area, project, id, view = '', name] = path;
+  function get(path, query) {
+    if (path.length === 0) return { type: 'text/html', body: shell, policy: APP };
+    const [area, ...rest] = path;
+    if (area === 'assets' && rest.length === 1 && assets.has(rest[0])) return { type: TYPES[extname(rest[0])] ?? 'application/octet-stream', body: readFileSync(join(web, 'assets', rest[0])), keep: true };
+    if (area === 'data' && rest.length === 1 && rest[0] === 'index.json') return { type: 'application/json', body: JSON.stringify(index()) };
+    const [project, id, third, name] = rest;
     if (!NAME.test(project ?? '') || !NAME.test(id ?? '')) return;
-    const list = versions(project, id), version = wanted ? Number(wanted) : list[0];
-    if (!list.includes(version)) return;
-    const m = meta(project, id, version), read = f => readFileSync(file(project, id, version, f), 'utf8');
-    if (area === 'api' && path.length === 3) return { type: 'application/json', body: JSON.stringify({ version, files: Object.fromEntries(SOURCES.map(f => [f, read(f)])) }) };
-    if (area !== 'p') return;
-    if (view === '' && path.length === 3) return { redirect: url(m) };
-    if (view === '' && path.length === 4) return html(diagram(m, list[0]), SANDBOX);
-    if (view === 'files' && path.length === 4) return html(files(m, list[0]));
-    if (view === 'preview.svg' && path.length === 4) return { type: 'image/svg+xml', body: read(view), policy: "default-src 'none'; style-src 'unsafe-inline'; sandbox", keep: Boolean(wanted) };
-    if (view === 'raw' && path.length === 5 && FILES.includes(name)) return { type: 'text/plain', body: read(name), attach: name };
+    const list = versions(project, id);
+    if (!list.length) return;
+    const read = (version, f) => readFileSync(file(project, id, version, f), 'utf8');
+    if (area === 'api' && rest.length === 2) return { type: 'application/json', body: JSON.stringify({ version: list[0], files: Object.fromEntries(SOURCES.map(f => [f, read(list[0], f)])) }) };
+    // 早期版本的地址，别人可能收藏过：/p/项目/图/ 是看图，/p/项目/图/files 是详情
+    if (area === 'p' && rest.length === 3 && ['', 'files'].includes(third)) {
+      const version = list.includes(Number(query.get('v'))) ? `?v=${Number(query.get('v'))}` : '';
+      return { redirect: `/#/${encodeURIComponent(project)}/${encodeURIComponent(id)}${third ? '' : '/open'}${version}` };
+    }
+    const version = Number(third);
+    if (area !== 'data' || rest.length !== 4 || String(version) !== third || !list.includes(version) || !FILES.includes(name)) return;
+    const body = read(version, name);
+    if (query.has('download')) return { type: 'text/plain', body, attach: name };
+    if (name === 'index.html') return { type: 'text/html', body, policy: SANDBOX };
+    if (name === 'preview.svg') return { type: 'image/svg+xml', body, policy: PICTURE };
+    return { type: 'text/plain', body };
   }
 
   async function answer(req) {
@@ -127,7 +112,7 @@ export function gallery(root, t) {
     try { path = pathname.slice(1).split('/').map(decodeURIComponent); } catch { throw new Refused(400, 'bad address'); }
     if (path.length === 1 && !path[0]) path = [];
     if (req.method === 'GET' || req.method === 'HEAD') {
-      const found = get(path, searchParams.get('v'));
+      const found = get(path, searchParams);
       if (found) return found;
       throw new Refused(404, t('没有这个页面', 'not found'));
     }
@@ -158,7 +143,7 @@ export function gallery(root, t) {
       const status = e.status ?? 500, message = e instanceof Refused ? e.message : t('服务器出错了', 'server error');
       const api = req.url.startsWith('/api/');
       res.writeHead(status, { 'Content-Type': `${api ? 'application/json' : 'text/html'}; charset=utf-8`, 'Content-Security-Policy': PLAIN, Connection: 'close' })
-        .end(api ? JSON.stringify({ error: message, ...e.more }) : page(message, `${nav}<main class="wrap title"><h1>${escape(message)}</h1></main>`));
+        .end(api ? JSON.stringify({ error: message, ...e.more }) : `<!doctype html><meta charset="utf-8"><title>${escape(message)}</title><p>${escape(message)} <a href="/">${site}</a></p>`);
     }
   });
 }

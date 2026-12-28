@@ -98,6 +98,7 @@ If you draw diagrams in many projects, collect them on one machine in your priva
 
 ```bash
 # on the machine: data is kept as plain files in ./atlas-data, no database
+# (from a git clone, run `npm run build` once first to build the gallery pages)
 domain-atlas serve ./atlas-data --host 0.0.0.0 --port 8090
 
 # in a project: the address is needed once, then remembered on your computer

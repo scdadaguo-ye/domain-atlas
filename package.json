@@ -25,6 +25,7 @@
   },
   "files": [
     "src",
+    "web/dist",
     "schema",
     "skills",
     "examples/order/model.yaml",
@@ -39,6 +40,8 @@
   ],
   "scripts": {
     "test": "node --test",
+    "build": "npm --prefix web ci && npm --prefix web run build",
+    "prepack": "npm run build",
     "prepublishOnly": "npm test",
     "example": "node src/cli.mjs build examples/shop examples/order"
   },

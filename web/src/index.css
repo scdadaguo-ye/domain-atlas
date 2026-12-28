@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Geist Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, "PingFang SC", monospace;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Notion：暖灰纸面、一种蓝；数值取自 getdesign.md 的设计分析 */
+:root {
+  --background: #f6f5f4; --foreground: #1f1d1b; --card: #fff; --card-foreground: #1f1d1b; --popover: #fff; --popover-foreground: #1f1d1b;
+  --primary: #0075de; --primary-foreground: #fff; --secondary: #eceae7; --secondary-foreground: #31302e; --muted: #eceae7; --muted-foreground: #615d59;
+  --accent: #eceae7; --accent-foreground: #31302e; --destructive: #c4321f; --border: #e3e1de; --input: #dddad6; --ring: #0075de; --radius: 0.5rem;
+}
+.dark {
+  --background: #191918; --foreground: #ebeae8; --card: #222120; --card-foreground: #ebeae8; --popover: #252423; --popover-foreground: #ebeae8;
+  --primary: #2383e2; --primary-foreground: #fff; --secondary: #2e2d2b; --secondary-foreground: #ebeae8; --muted: #2e2d2b; --muted-foreground: #a39e98;
+  --accent: #2e2d2b; --accent-foreground: #ebeae8; --destructive: #ff7369; --border: #353331; --input: #403e3b; --ring: #2383e2;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground; }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+  html { @apply font-sans; }
+}
+
+/* ---------- 动效：以 transform 和 opacity 为主，操作反馈都在 0.3 秒内；入场只播一次 ---------- */
+
+@utility rise {
+  animation: rise 0.5s var(--ease-out-strong) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+/* 首页背景：图纸点阵；中间留给标题，四周淡出 */
+.dots, .dots-lit { --dot: color-mix(in oklch, var(--foreground) 16%, transparent); background: radial-gradient(circle, var(--dot) 1px, transparent 1.2px) center / 22px 22px; }
+.dots { mask: linear-gradient(transparent, #000 25%, #000 60%, transparent) intersect, radial-gradient(420px 170px at 50% 48%, transparent 55%, #000); }
+.dots-lit { --dot: color-mix(in oklch, var(--foreground) 70%, transparent); opacity: 0; transition: opacity 0.3s ease; mask-image: radial-gradient(180px circle at var(--x, 50%) var(--y, 50%), #000, transparent); }
+
+/* 卡片：边框上有一圈跟着指针走的光 */
+.spotlight::after {
+  content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+  background: radial-gradient(260px circle at var(--x, 50%) var(--y, 50%), color-mix(in oklch, var(--foreground) 60%, transparent), transparent 70%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+@media (hover: hover) and (pointer: fine) {
+  .spotlight:hover::after { opacity: 1; }
+}
+
+.shiki, .shiki span { color: var(--shiki-light); background: none !important; }
+.dark .shiki, .dark .shiki span { color: var(--shiki-dark); }
+
+@media (prefers-reduced-motion: reduce) { /* 保留淡入，去掉位移 */
+  .rise { animation: fade 0.3s ease both; }
+}

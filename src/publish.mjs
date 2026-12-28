@@ -74,7 +74,7 @@ export async function publish({ dir, id, info, files }, { to, as, force }, t) {
     `${name} in the gallery is at version ${body.version} (${body.author}, ${body.time.slice(0, 10)}), and your copy is not based on it.\nFetch it to compare: domain-atlas pull ${name} -o <temporary dir>\nAfter merging, publish again with --force (old versions are kept)`)]);
   if (status !== 200) throw new InputError([t(`发布失败：${body.error}`, `publishing failed: ${body.error}`)]);
   remember(config, origin, dir, name, body.version, files);
-  return { ...body, url: `${origin}/p/${name.split('/').map(encodeURIComponent).join('/')}/` };
+  return { ...body, url: `${origin}/#/${name.split('/').map(encodeURIComponent).join('/')}` };
 }
 
 export async function pull(name, { to, output }, t) {

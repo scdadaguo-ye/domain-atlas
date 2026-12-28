@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -188,7 +188,13 @@ test('英文按整个单词认，折行不丢空格', () => {
 
 test('图库：发布、取回、冲突、历史版本，且只连内网', async t => {
   const temp = mkdtempSync(join(tmpdir(), 'gallery-')), cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
-  const server = gallery(join(temp, 'data'), zh => zh);
+  // 页面本身由 web/ 构建，这里放个最小的替身，只测服务端
+  const web = join(temp, 'web');
+  mkdirSync(join(web, 'assets'), { recursive: true });
+  writeFileSync(join(web, 'index.html'), '<html lang="zh-CN"><head><title>x</title></head></html>');
+  writeFileSync(join(web, 'assets', 'app-1.js'), 'run()');
+  assert.throws(() => gallery(join(temp, 'data'), zh => zh, join(temp, 'no-web')), /还没构建/);
+  const server = gallery(join(temp, 'data'), zh => zh, web);
   await new Promise(done => { server.listen(0, '127.0.0.1', done); });
   t.after(() => server.close());
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -199,7 +205,12 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   const edit = (dir, from, to) => writeFileSync(join(dir, 'model.yaml'), readFileSync(join(dir, 'model.yaml'), 'utf8').replace(from, to));
   const mine = join(temp, 'mine'), other = join(temp, 'other'), copy = join(temp, 'copy');
   cpSync(new URL('../examples/order', import.meta.url), mine, { recursive: true });
-  assert.match((await page('/')).text, /还没有图/);
+  const index = async () => JSON.parse((await page('/data/index.json')).text);
+  const shell = await page('/');
+  assert.match(shell.text, /<title>领域图库<\/title>/);
+  assert.match(shell.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.match((await page('/assets/app-1.js')).headers.get('content-type'), /javascript/);
+  assert.deepEqual(await index(), []);
 
   assert.match((await run('publish', mine)).out, /--to/);
   assert.match((await run('publish', mine, '--to', 'http://8.8.8.8')).out, /公网地址，不发布/);
@@ -226,15 +237,27 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   assert.match((await run('publish', mine)).out, /已经是版本 2/);
   assert.match((await run('publish', mine, '--force')).out, /已发布版本 3/);
 
-  const at = `/p/${encodeURIComponent('商城')}/${encodeURIComponent('订单')}`;
-  assert.match((await page('/')).text, /订单中心/);
-  const files = (await page(`${at}/files?v=2`)).text;
-  assert.ok(files.includes('不能再改&lt;b&gt;') && !files.includes('不能再改<b>'));
-  assert.match((await page(`${at}/raw/model.yaml`)).text, /name: 订单中心/);
-  const shown = await page(`${at}/?v=1`);
-  assert.match(shown.text, /这是旧版本 1/);
+  const name = `${encodeURIComponent('商城')}/${encodeURIComponent('订单')}`, at = `/data/${name}`;
+  const [diagram] = await index();
+  assert.deepEqual([diagram.project, diagram.model, diagram.versions.map(v => v.version), diagram.versions[0].name], ['商城', 'mine', [3, 2, 1], '订单中心']);
+  assert.ok(diagram.concepts.some(c => c.kind === 'box' && c.name === '订单行'));
+  assert.ok(diagram.versions[0].stats.some(s => s.label === '类' && s.value > 0));
+
+  // 别人传的内容：网页和图进沙箱，源文件只当纯文本
+  const shown = await page(`${at}/2/index.html`);
   assert.match(shown.headers.get('content-security-policy'), /^sandbox/);
-  for (const bad of ['/p/..%2f..%2fetc/x/', `${at}/raw/meta.json`, `${at}/raw/..%2f..%2fmeta.json`, `${at}/?v=9`, `${at}/?v=../1`, '/p/%2e%2e/config/files', '/nope']) assert.equal((await page(bad)).status, 404, bad);
+  assert.match((await page(`${at}/2/preview.svg`)).headers.get('content-security-policy'), /sandbox$/);
+  const source = await page(`${at}/2/model.yaml`);
+  assert.match(source.text, /不能再改<b>/);
+  assert.match(source.headers.get('content-type'), /^text\/plain/);
+  assert.match((await page(`${at}/2/index.html?download`)).headers.get('content-disposition'), /attachment/);
+
+  // 早期版本发出去的地址还能打开
+  const moved = async path => (await fetch(origin + path, { redirect: 'manual' })).headers.get('location');
+  assert.equal(await moved(`/p/${name}/`), `/#/${name}/open`);
+  assert.equal(await moved(`/p/${name}/files?v=2`), `/#/${name}?v=2`);
+
+  for (const bad of ['/data/..%2f..%2fetc/x/1/model.yaml', `${at}/1/meta.json`, `${at}/1/..%2f..%2fmeta.json`, `${at}/9/model.yaml`, `${at}/01/model.yaml`, '/assets/..%2findex.html', '/assets/nope.js', '/p/%2e%2e/config/files', '/nope']) assert.equal((await page(bad)).status, 404, bad);
   assert.equal((await page('/%zz')).status, 400);
   for (const body of ['{', 'null', '{}', '{"info":{},"files":{"model.yaml":"x"}}']) assert.equal((await fetch(`${origin}/api/a/b`, { method: 'PUT', body })).status, 400, body);
   assert.equal((await fetch(`${origin}/api/a/..%2f..%2fb`, { method: 'PUT', body: '{}' })).status, 400);

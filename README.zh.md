@@ -59,6 +59,7 @@ ln -s "$(npm root -g)/ddd-atlas/skills/domain-atlas" ~/.claude/skills/domain-atl
 
 ```bash
 # 在那台机器上：数据就是 ./atlas-data 里的普通文件，不用数据库
+# （如果是 git 克隆的代码，先运行一次 npm run build 构建图库页面）
 domain-atlas serve ./atlas-data --host 0.0.0.0 --port 8090
 
 # 在项目里：地址只用写一次，之后记在你自己电脑上
