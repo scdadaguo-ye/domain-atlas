@@ -42,4 +42,16 @@ aside { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-
 #tip { position: fixed; z-index: 2; max-width: 340px; max-height: 60vh; overflow: auto; background: #fff; }
 
 @media (max-width: 820px) { body { grid-template: minmax(0, 1fr) minmax(0, 1fr) / 100%; } }
-@media (prefers-reduced-motion: reduce) { #paper [data-o] { transition: none; } }
+
+/* ---------- 动效：只在内容换掉、出现时帮眼睛跟上，都不到半秒 ---------- */
+.turn { --from: 8px; animation: slide .24s cubic-bezier(.23, 1, .32, 1), fade .16s ease-out; }
+.turn.back { --from: -8px; }
+#tip { animation: unfold .14s cubic-bezier(.23, 1, .32, 1), fade .1s ease-out; } /* 已经开着时换内容不会重播 */
+#paper .unfold [data-z]:not(.picked) { animation: fade .22s ease-out .2s backwards; } /* 点了展开：图先让出位置，枚举框再淡入 */
+@keyframes slide { from { transform: translateX(var(--from)); } }
+@keyframes unfold { from { transform: translateY(var(--from)) scale(.97); } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { /* 保留淡入，去掉位移 */
+  #paper [data-o] { transition: none; }
+  .turn, #tip { animation: fade .15s ease-out; }
+}

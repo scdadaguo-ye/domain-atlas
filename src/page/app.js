@@ -268,12 +268,13 @@ const CARDS = {
   ],
 };
 
+const parentOf = c => c.kind === 'field' ? c.box : c.kind === 'value' ? c.enum : c.context;
 function renderDetail(key) {
   const c = { ...get(key), selfKey: key };
   const stereo = c.stereo ? `${c.stereo} ${(c.stereoName ?? '').replace(/^枚举.*/, '枚举')}` : c.kind === 'rel' ? c.rel
     : c.kind === 'term' ? `${kindName(c)} · ${c.term.section}${c.only ? t(` · 用于${c.only}`, ` · for ${c.only}`) : ''}` : kindName(c);
   const tint = tintOf(c) ?? tintOf(get(c.enum ?? c.box) ?? {});
-  const parent = c.kind === 'field' ? c.box : c.kind === 'value' ? c.enum : c.context;
+  const parent = parentOf(c);
   return [
     h('nav', { class: 'crumbs', 'aria-label': t('位置', 'Breadcrumb') }, h('a', { href: urlOf() }, t('全部概念', 'All concepts')),
       parent ? h('span', null, link(parent)) : c.kind === 'term' && h('span', null, c.term.section)),
@@ -317,9 +318,9 @@ function find(q) {
 const summary = c => plain(c.term?.def ?? c.def) || (c.related ? plain(get(c.related).term?.def) : '')
   || (c.enum ?? (c.kind === 'enum' && c) ? (c.values ?? get(c.enum).values).map(k => get(k).name).join(t('、', ', ')) : plain(c.type));
 
-function renderPanel() {
+function renderPanel(turn) { // turn：换到另一个概念时内容从哪边进来；边打字边搜时没有，直接换
   const q = search.value;
-  detail.replaceChildren(h('div', null, q.trim() ? renderFound(q) : current ? renderDetail(current) : renderIndex()));
+  detail.replaceChildren(h('div', { class: turn }, q.trim() ? renderFound(q) : current ? renderDetail(current) : renderIndex()));
   detail.scrollTop = 0;
 }
 function renderFound(q) {
@@ -351,14 +352,16 @@ function tipBody(key) {
 }
 function showTip(target, key) {
   const body = tipBody(key);
+  tip.hidden = !body; // 没有释义的词也要收起，不然上一个词的释义还留着
   if (!body) return;
   tip.replaceChildren(...body);
-  tip.hidden = false;
   tip.scrollTop = 0;
-  const at = target.getBoundingClientRect(), r = tip.getBoundingClientRect();
-  const below = at.bottom + 6 + r.height < innerHeight;
-  tip.style.left = `${Math.max(8, Math.min(innerWidth - r.width - 8, at.left))}px`;
-  tip.style.top = `${below ? at.bottom + 6 : Math.max(8, at.top - r.height - 6)}px`;
+  const at = target.getBoundingClientRect(), width = tip.offsetWidth, height = tip.offsetHeight; // 不用 getBoundingClientRect：入场动画的缩放会让它偏小
+  const below = at.bottom + 6 + height < innerHeight, left = Math.max(8, Math.min(innerWidth - width - 8, at.left));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${below ? at.bottom + 6 : Math.max(8, at.top - height - 6)}px`;
+  tip.style.transformOrigin = `${at.left - left}px ${below ? 0 : 100}%`; // 从那个词的方向展开
+  tip.style.setProperty('--from', below ? '-4px' : '4px');
 }
 document.addEventListener('pointerover', e => {
   if (e.pointerType === 'touch' || pointers.size) return;
@@ -404,15 +407,27 @@ function setEnums(off) {
   });
   $('#enums').textContent = off ? t('展开枚举释义', 'Show enum values') : t('收起枚举释义', 'Hide enum values');
 }
+// 往里点从右边进来，返回从左边回来。每条历史记下自己是第几步，才分得清前进和后退
+let place = -1;
+function turnTo(key) {
+  const step = history.state?.step ?? place + 1;
+  if (!history.state) history.replaceState({ step }, '');
+  let up = !key && !!current;
+  for (let k = current && parentOf(get(current)); k && !up; k = parentOf(get(k))) up = k === key;
+  const back = step < place || up;
+  place = step;
+  return back ? 'turn back' : 'turn';
+}
 function route() {
   hideTip();
   const [id, key] = location.hash.slice(1).split('/').map(decodeURIComponent);
   const next = models.find(m => m.id === id) ?? models[0];
   const fresh = next !== model;
-  if (fresh) open(next);
-  current = key && get(key) ? key : undefined;
+  if (fresh) { open(next); current = undefined; } // 上一个概念是别的图里的
+  const target = key && get(key) ? key : undefined, turn = turnTo(target);
+  current = target;
   search.value = '';
-  renderPanel();
+  renderPanel(!fresh && turn);
   document.title = `${current ? `${titleOf(get(current))} · ` : ''}${model.name} · ${t('领域图谱', 'Domain Atlas')}`;
   const area = highlight(current);
   if (area && !fromDiagram) {
@@ -433,9 +448,9 @@ $('#models').addEventListener('change', e => { location.hash = `#${encodeURIComp
 $('#in').addEventListener('click', () => zoom(1.3));
 $('#out').addEventListener('click', () => zoom(1 / 1.3));
 $('#fit').addEventListener('click', fit);
-$('#enums').addEventListener('click', () => { setEnums(!enumsOff); highlight(current); if (fitted) fit(); });
+$('#enums').addEventListener('click', () => { svg.classList.add('unfold'); setEnums(!enumsOff); highlight(current); if (fitted) fit(); });
 
-search.addEventListener('input', renderPanel);
+search.addEventListener('input', () => renderPanel());
 search.addEventListener('keydown', e => {
   if (e.isComposing) return; // 拼音选词时的回车不算
   const first = detail.querySelector('.found a');
