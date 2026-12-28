@@ -149,6 +149,7 @@ figcaption { margin-top: 16px; text-align: center; font-size: 13px; color: var(-
 .code { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); }
 .code .bar { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--hairline); font: 12px var(--mono); color: var(--mute); }
 .code pre { flex: 1; padding: 14px 16px; overflow-x: auto; font: 13px/1.7 var(--mono); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code code { font: inherit; } /* 浏览器给 code 定了自己的等宽字体，不继承 pre 的 */
 .line { display: block; }
 .code i { color: var(--mute); font-style: normal; }
 .noted { display: flex; gap: 2ch; } /* 注释太长时在自己那一栏里折行，不打乱缩进 */
@@ -233,7 +234,7 @@ footer p + p { display: flex; justify-content: center; gap: 24px; margin-top: 8p
   .pair, .three, .steps { grid-template-columns: minmax(0, 1fr); }
   .steps { gap: 32px; }
   .steps li::after { display: none; }
-  .sheet { overflow-x: auto; }
+  .sheet { overflow: auto hidden; } /* 只能横着划，竖着划留给页面 */
   .map { width: 700px; } /* 图上的字不能再小，窄屏横着滑 */
 }
 @media (max-width: 480px) {

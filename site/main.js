@@ -11,7 +11,10 @@ function select(key) {
   entries.scrollTop = 0;
   const [x, y, w, h] = spot(entry);
   Object.assign(focus.style, { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` });
-  for (const a of plate.querySelectorAll('.index a')) a.toggleAttribute('aria-current', a.dataset.key === key);
+  for (const a of plate.querySelectorAll('.index a')) {
+    if (a.dataset.key === key) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
   aim();
 }
 
@@ -33,7 +36,7 @@ focus.parentElement.addEventListener('focusin', e => {
 // 自动演示：光标移过去、点一下、词条换掉。用户一动手就停
 const tour = [...all.keys()].map(i => all[(i + 1) % all.length].dataset.entry);
 const play = plate.querySelector('.play');
-let playing = !still.matches, seen = false, step = 0, timers = [];
+let playing = !still.matches, seen = false, reading = false, step = 0, timers = [];
 const later = (ms, run) => timers.push(setTimeout(run, ms));
 function halt() {
   timers.forEach(clearTimeout);
@@ -58,7 +61,7 @@ function next() {
 }
 function sync() {
   halt();
-  const run = playing && seen && !document.hidden;
+  const run = playing && seen && !reading && !document.hidden;
   play.classList.toggle('on', playing);
   play.textContent = playing ? (zh ? '暂停演示' : 'Pause') : (zh ? '播放演示' : 'Play');
   entries.setAttribute('aria-live', playing ? 'off' : 'polite'); // 自动播放时不让读屏一直念
@@ -69,6 +72,8 @@ const stop = () => { if (playing) { playing = false; sync(); } };
 play.hidden = still.matches;
 play.addEventListener('click', () => { playing = !playing; sync(); });
 document.addEventListener('visibilitychange', sync);
+const screen = plate.querySelector('.screen'); // 鼠标停在上面多半是在读，先等着；移开再接着演
+for (const [type, value] of [['pointerenter', true], ['pointerleave', false]]) screen.addEventListener(type, e => { if (e.pointerType === 'mouse') { reading = value; sync(); } });
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; sync(); }, { threshold: 0.35 }).observe(sheet);
 for (const type of ['pointerdown', 'keydown', 'wheel']) plate.querySelector('.window').addEventListener(type, e => { if (!play.contains(e.target) && (type !== 'wheel' || entries.contains(e.target))) stop(); }, { passive: true });
 

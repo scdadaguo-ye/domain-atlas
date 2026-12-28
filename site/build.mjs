@@ -93,9 +93,10 @@ function mistakes(yaml, p, t) {
   return `$ domain-atlas check ${p.model.id}\n\n${issues.map(i => `· ${i.kind}\n    ${i.text}`).join('\n')}`;
 }
 
+const NOTES = { 'aggregate root': '作为一个整体修改', external: '别的团队或公司的' }; // 图例里没带说明的两种，官网上补一句
 const legend = t => Object.entries(KINDS).map(([kind, { tint: [color, alpha], name, note }], i) => {
   const [, zh, more] = name.match(/^(.+?)(?:（(.+)）)?$/);
-  return `<li class="card"${at(i)}><svg viewBox="0 0 56 34" aria-hidden="true"><path d="M.5.5h55v15H.5z" fill="${color}" fill-opacity="${alpha}"/><path d="M.5.5h55v33H.5zM.5 15.5h55"/></svg><b>${t(zh, kind)}</b><span>${t(more ?? '', note)}</span></li>`;
+  return `<li class="card"${at(i)}><svg viewBox="0 0 56 34" aria-hidden="true"><path d="M.5.5h55v15H.5z" fill="${color}" fill-opacity="${alpha}"/><path d="M.5.5h55v33H.5zM.5 15.5h55"/></svg><b>${t(zh, kind)}</b><span>${t(more ?? NOTES[kind], note)}</span></li>`;
 }).join('');
 
 // ---------- 页面 ----------
