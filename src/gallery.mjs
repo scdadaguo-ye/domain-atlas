@@ -23,7 +23,7 @@ function described(page) {
   try {
     const [model] = JSON.parse(page.match(/id="data">([\s\S]*?)<\/script>/)[1]);
     const concepts = Object.entries(model.concepts).filter(([, c]) => ['box', 'enum', 'term'].includes(c.kind))
-      .map(([key, c]) => ({ key, name: String(c.name), kind: c.kind, about: (c.term?.def ?? []).map(s => s[0]).join('').slice(0, 80) }));
+      .map(([key, c]) => ({ key, name: String(c.name), kind: c.kind, about: (c.term?.def ?? []).map(s => s[0]).join('').slice(0, 80), avoid: (c.term?.avoid ?? []).map(a => String(a.word)) }));
     return { model: String(model.id), concepts, full: model.concepts };
   } catch { return { model: '', concepts: [], full: {} }; }
 }

@@ -241,6 +241,7 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   const [diagram] = await index();
   assert.deepEqual([diagram.project, diagram.model, diagram.versions.map(v => v.version), diagram.versions[0].name], ['商城', 'mine', [3, 2, 1], '订单中心']);
   assert.ok(diagram.concepts.some(c => c.kind === 'box' && c.name === '订单行'));
+  assert.ok(diagram.concepts.find(c => c.name === '订单').avoid.includes('购买单据')); // 图库里搜不用的叫法也要找得到
   assert.ok(diagram.versions[0].stats.some(s => s.label === '类' && s.value > 0));
 
   // 别人传的内容：网页和图进沙箱，源文件只当纯文本

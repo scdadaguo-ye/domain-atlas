@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Dialog as Base } from "@base-ui/react/dialog"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
-import { type Diagram, KIND, keyOf } from "@/data"
+import { type Concept, type Diagram, KIND, keyOf } from "@/data"
 import { go } from "@/route"
 import { t } from "@/text"
 
@@ -12,9 +12,17 @@ export function Search({ diagrams, open, onOpenChange }: { diagrams: Diagram[]; 
   const change = (next: boolean) => { onOpenChange(next); if (!next) setQuery("") }
   const pick = (route: Parameters<typeof go>[0]) => { change(false); go(route) }
   const found = diagrams.filter(d => `${d.versions[0].name} ${keyOf(d)}`.toLowerCase().includes(word))
-  const rank = (name: string) => { const n = name.toLowerCase(); return n === word ? 0 : n.startsWith(word) ? 1 : 2 }
-  const concepts = !word ? [] : diagrams.flatMap(d => d.concepts.filter(c => c.name.toLowerCase().includes(word)).map(c => ({ d, c })))
-    .sort((a, b) => rank(a.c.name) - rank(b.c.name) || a.c.name.length - b.c.name.length).slice(0, 30)
+  // 搜到的可能是不用的叫法：banned 记下是哪个，好告诉他正确的叫什么
+  const match = (c: Concept) => {
+    const name = c.name.toLowerCase(), exact = c.avoid.find(a => a.toLowerCase() === word)
+    if (name === word) return { rank: 0 }
+    if (exact) return { rank: 1, banned: exact }
+    if (name.includes(word)) return { rank: name.startsWith(word) ? 2 : 3 }
+    const banned = c.avoid.find(a => a.toLowerCase().includes(word))
+    return banned && { rank: 4, banned }
+  }
+  const concepts = !word ? [] : diagrams.flatMap(d => d.concepts.flatMap(c => { const hit = match(c); return hit ? [{ d, c, ...hit }] : [] }))
+    .sort((a, b) => a.rank - b.rank || a.c.name.length - b.c.name.length).slice(0, 30)
   return (
     <Base.Root open={open} onOpenChange={change}>
       <Base.Portal>
@@ -28,7 +36,7 @@ export function Search({ diagrams, open, onOpenChange }: { diagrams: Diagram[]; 
               {found.length > 0 && (
                 <CommandGroup heading={t("图", "Diagrams")}>
                   {found.map(d => (
-                    <CommandItem key={keyOf(d)} value={`d ${keyOf(d)}`} onSelect={() => pick({ key: keyOf(d) })}>
+                    <CommandItem key={keyOf(d)} className="rounded-lg" value={`d ${keyOf(d)}`} onSelect={() => pick({ key: keyOf(d) })}>
                       {d.versions[0].name}<span className="truncate font-mono text-xs text-muted-foreground">{d.project}</span>
                     </CommandItem>
                   ))}
@@ -36,9 +44,10 @@ export function Search({ diagrams, open, onOpenChange }: { diagrams: Diagram[]; 
               )}
               {concepts.length > 0 && (
                 <CommandGroup heading={t("图上的概念", "Concepts")}>
-                  {concepts.map(({ d, c }) => (
-                    <CommandItem key={`${keyOf(d)} ${c.key}`} value={`c ${keyOf(d)} ${c.key}`} onSelect={() => pick({ key: keyOf(d), open: true, concept: c.key })}>
+                  {concepts.map(({ d, c, banned }) => (
+                    <CommandItem key={`${keyOf(d)} ${c.key}`} className="rounded-lg" value={`c ${keyOf(d)} ${c.key}`} onSelect={() => pick({ key: keyOf(d), open: true, concept: c.key })}>
                       <span className="shrink-0">{c.name}</span>
+                      {banned && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">{t(`不叫「${banned}」`, `not “${banned}”`)}</span>}
                       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{c.about}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">{d.versions[0].name} · {KIND[c.kind]}</span>
                     </CommandItem>

@@ -1,7 +1,7 @@
 import { t } from "@/text"
 
 export type Version = { version: number; name: string; intro: string; author: string; time: string; stats: { label: string; value: number }[] }
-export type Concept = { key: string; name: string; kind: "box" | "enum" | "term"; about: string }
+export type Concept = { key: string; name: string; kind: "box" | "enum" | "term"; about: string; avoid: string[] }
 export type Diagram = { project: string; id: string; model: string; concepts: Concept[]; versions: Version[] }
 
 export const KIND = { box: t("类", "Class"), enum: t("枚举", "Enum"), term: t("词条", "Term") }
@@ -31,6 +31,6 @@ export const loadDiagrams = async (): Promise<Diagram[]> => (await get("data/ind
 
 const files = new Map<string, Promise<string>>()
 export function loadFile(url: string) {
-  if (!files.has(url)) files.set(url, get(url).then(res => res.text()))
+  if (!files.has(url)) files.set(url, get(url).then(res => res.text()).catch(e => { files.delete(url); throw e })) // 失败的不留着，才能重试
   return files.get(url)!
 }

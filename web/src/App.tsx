@@ -1,23 +1,31 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Search as SearchIcon } from "lucide-react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { CloudAlert, FileQuestion, RotateCw, Search as SearchIcon } from "lucide-react"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import { Detail } from "@/components/detail"
+import { Empty } from "@/components/empty"
 import { Home } from "@/components/home"
 import { Search } from "@/components/search"
 import { ThemeButton } from "@/components/theme-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Viewer } from "@/components/viewer"
 import { type Diagram, keyOf, loadDiagrams } from "@/data"
-import { useRoute } from "@/route"
+import { href, useRoute } from "@/route"
 import { t } from "@/text"
 
 export default function App() {
   const [diagrams, setDiagrams] = useState<Diagram[]>()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState(false), [busy, setBusy] = useState(false)
   const [searching, setSearching] = useState(false)
-  const route = useRoute(), diagram = diagrams?.find(d => keyOf(d) === route.key), page = diagram ? keyOf(diagram) : "home"
+  const route = useRoute(), diagram = diagrams?.find(d => keyOf(d) === route.key), page = diagram ? keyOf(diagram) : route.key ? "missing" : "home"
 
-  useEffect(() => { loadDiagrams().then(setDiagrams, () => setFailed(true)) }, [])
+  const load = useCallback(async () => {
+    setBusy(true)
+    const { promise: seen, resolve } = Promise.withResolvers<void>()
+    setTimeout(resolve, 400) // 失败得再快，图标也转一下，看得出试过了
+    try { setDiagrams(await loadDiagrams()) } catch { await seen; setFailed(true) }
+    setBusy(false)
+  }, [])
+  useEffect(() => { void load() }, [load])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(s => !s) } }
     addEventListener("keydown", onKey)
@@ -46,12 +54,20 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div inert={Boolean(diagram && route.open)}>
         <Bar home={page === "home"} onSearch={search} />
-        {failed && <p className="p-16 text-center text-muted-foreground">{t("没读到数据，刷新一下试试。", "Could not load the gallery. Try reloading.")}</p>}
+        {failed && !diagrams && (
+          <Empty icon={CloudAlert} title={t("没读到图库", "Could not load the gallery")} text={t("可能是网络断了，或者图库正在重启。已经发布的图不受影响。", "The network may be down, or the gallery is restarting. Published diagrams are safe.")}>
+            <Button variant="outline" aria-busy={busy} onClick={load}><RotateCw className={busy ? "animate-spin motion-reduce:animate-none" : ""} />{t("重试", "Try again")}</Button>
+          </Empty>
+        )}
         {diagrams && (
           <AnimatePresence mode="popLayout" initial={false}>
             {/* animate 不能省：离场到一半又切回来时，靠它把透明度恢复 */}
             <motion.div key={page} initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-              {diagram ? <Detail diagram={diagram} version={route.version} /> : <Home diagrams={diagrams} onSearch={search} />}
+              {diagram ? <Detail diagram={diagram} version={route.version} /> : page === "home" ? <Home diagrams={diagrams} onSearch={search} /> : (
+                <Empty icon={FileQuestion} title={t("没有这张图", "No such diagram")} text={t(`图库里找不到「${route.key}」。可能链接写错了，或者图改了名字。`, `“${route.key}” is not in the gallery. The link may be wrong, or the diagram was renamed.`)}>
+                  <a href={href({})} className={buttonVariants({})}>{t("看全部图", "See all diagrams")}</a>
+                </Empty>
+              )}
             </motion.div>
           </AnimatePresence>
         )}

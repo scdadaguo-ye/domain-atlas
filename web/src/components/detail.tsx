@@ -7,7 +7,7 @@ import { motion } from "motion/react"
 import { Code } from "@/components/code"
 import { CopyButton } from "@/components/copy-button"
 import { Preview } from "@/components/preview"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { ABOUT, type Diagram, SOURCES, type Source, dateOf, fileOf, keyOf, loadFile, versionOf } from "@/data"
 import { href } from "@/route"
 import { t } from "@/text"
@@ -45,7 +45,7 @@ export function Detail({ diagram, version }: { diagram: Diagram; version?: numbe
           <section>
             <h2 className="text-lg font-semibold">{t("接着改", "Continue editing")}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("项目在本地就直接改，改完再发布一次。不在本地，用这条命令取回最新的源文件。", "Edit the project if you have it, then publish again. Otherwise fetch the latest source files with this command.")}</p>
-            <div className="mt-3 flex items-center gap-2 rounded-lg border bg-card py-1.5 pr-1.5 pl-3.5">
+            <div className="mt-3 flex items-center gap-2 rounded-xl border bg-card py-1 pr-1 pl-3.5">
               <code className="flex-1 overflow-x-auto font-mono text-[13px] whitespace-nowrap">{pull}</code>
               <CopyButton text={pull} label={t("复制命令", "Copy command")} />
             </div>
@@ -78,23 +78,23 @@ export function Detail({ diagram, version }: { diagram: Diagram; version?: numbe
 function Files({ diagram, version }: { diagram: Diagram; version: number }) {
   const [name, setName] = useState<Source>("model.yaml")
   const url = fileOf(diagram, version, name)
-  const [loaded, setLoaded] = useState<{ url: string; text?: string }>()
+  const [loaded, setLoaded] = useState<{ url: string; text?: string }>(), [tries, setTries] = useState(0)
   useEffect(() => {
     let live = true
     loadFile(url).then(text => live && setLoaded({ url, text }), () => live && setLoaded({ url }))
     return () => { live = false }
-  }, [url])
+  }, [url, tries])
   const text = loaded?.text ?? "" // 换文件时先留着旧内容，不闪空白
   return (
     <section>
       <h2 className="sr-only">{t("源文件", "Source files")}</h2>
       <Tabs.Root value={name} onValueChange={v => setName(v as Source)}>
         <div className="flex items-center gap-2">
-          <Tabs.List className="relative isolate flex min-w-0 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none]">
+          <Tabs.List className="fade-x relative isolate flex min-w-0 overflow-x-auto rounded-lg bg-muted p-1">
             {SOURCES.map(s => (
-              <Tabs.Tab key={s} value={s} className="rounded-md px-2.5 py-1 font-mono text-[13px] text-muted-foreground outline-none transition-colors duration-200 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-active:text-foreground sm:px-3">{s}</Tabs.Tab>
+              <Tabs.Tab key={s} value={s} onClick={e => e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })} className="rounded-sm px-2.5 py-1 font-mono text-[13px] text-muted-foreground outline-none transition-colors duration-200 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-active:text-foreground sm:px-3">{s}</Tabs.Tab>
             ))}
-            <Tabs.Indicator className="absolute top-1 left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rounded-md bg-card shadow-sm transition-[translate,width] duration-200 ease-out-strong motion-reduce:transition-none" />
+            <Tabs.Indicator className="absolute top-1 left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rounded-sm bg-card shadow-sm transition-[translate,width] duration-200 ease-out-strong motion-reduce:transition-none" />
           </Tabs.List>
           <span className="ml-1 hidden text-sm text-muted-foreground md:inline">{ABOUT[name]}</span>
           <div className="ml-auto flex">
@@ -103,7 +103,7 @@ function Files({ diagram, version }: { diagram: Diagram; version: number }) {
           </div>
         </div>
         <Tabs.Panel value={name} className="mt-3 rounded-xl border bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          {loaded && loaded.text === undefined ? <p className="p-5 text-sm text-destructive">{t("没读到这个文件，刷新一下试试。", "Could not read this file. Try reloading.")}</p> : <Code text={text} name={name} />}
+          {loaded && loaded.text === undefined ? <p className="flex items-center gap-2 p-5 text-sm text-destructive">{t("没读到这个文件。", "Could not read this file.")}<Button variant="ghost" onClick={() => setTries(n => n + 1)}>{t("重试", "Try again")}</Button></p> : <Code text={text} name={name} />}
         </Tabs.Panel>
       </Tabs.Root>
     </section>

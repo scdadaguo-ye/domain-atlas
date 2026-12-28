@@ -132,6 +132,8 @@ for (const card of document.querySelectorAll('.card')) card.addEventListener('po
   card.style.setProperty('--y', `${e.clientY - box.top}px`);
 });
 
+document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone 上的 Safari 要有这个监听，:active 才生效
+
 const timer = new WeakMap();
 document.addEventListener('click', async e => {
   const button = e.target.closest('[data-copy]');

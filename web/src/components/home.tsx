@@ -60,7 +60,7 @@ function Card({ diagram }: { diagram: Diagram }) {
       }}
       className="spotlight group relative flex h-full flex-col rounded-xl border bg-card outline-none transition-[translate,box-shadow,scale] duration-200 ease-out-strong focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.985] pointer-fine:hover:-translate-y-0.5 pointer-fine:hover:shadow-[0_2px_2px_rgb(0_0_0/.04),0_12px_24px_-8px_rgb(0_0_0/.1)]"
     >
-      <div className="p-1.5"><Preview diagram={diagram} version={latest.version} radius={8} className="aspect-video border" /></div>
+      <div className="p-2"><Preview diagram={diagram} version={latest.version} radius={4} className="aspect-video border" /></div>
       <div className="flex flex-1 flex-col px-5 pt-3 pb-5">
         <h2 className="flex items-center gap-1 text-lg font-semibold">
           {latest.name}

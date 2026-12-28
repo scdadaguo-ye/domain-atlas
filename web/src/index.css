@@ -29,22 +29,25 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* 4、6、8、12、16：盒子套盒子时，里面的圆角 = 外面的圆角 − 间距，最小 4 */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* Notion：暖灰纸面、一种蓝；数值取自 getdesign.md 的设计分析 */
 :root {
+  color-scheme: light; /* 滚动条这类浏览器自己画的东西，也跟着深浅走 */
   --background: #f6f5f4; --foreground: #1f1d1b; --card: #fff; --card-foreground: #1f1d1b; --popover: #fff; --popover-foreground: #1f1d1b;
   --primary: #0075de; --primary-foreground: #fff; --secondary: #eceae7; --secondary-foreground: #31302e; --muted: #eceae7; --muted-foreground: #615d59;
   --accent: #eceae7; --accent-foreground: #31302e; --destructive: #c4321f; --border: #e3e1de; --input: #dddad6; --ring: #0075de; --radius: 0.5rem;
 }
 .dark {
+  color-scheme: dark;
   --background: #191918; --foreground: #ebeae8; --card: #222120; --card-foreground: #ebeae8; --popover: #252423; --popover-foreground: #ebeae8;
   --primary: #2383e2; --primary-foreground: #fff; --secondary: #2e2d2b; --secondary-foreground: #ebeae8; --muted: #2e2d2b; --muted-foreground: #a39e98;
   --accent: #2e2d2b; --accent-foreground: #ebeae8; --destructive: #ff7369; --border: #353331; --input: #403e3b; --ring: #2383e2;
@@ -55,6 +58,10 @@
   body { @apply bg-background text-foreground; }
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
   html { @apply font-sans; }
+  h1, h2 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :lang(zh) body { text-autospace: normal; }
+  code, pre, kbd, input, .font-mono { text-autospace: no-autospace; }
 }
 
 /* ---------- 动效：以 transform 和 opacity 为主，操作反馈都在 0.3 秒内；入场只播一次 ---------- */
@@ -69,6 +76,22 @@
 @keyframes fade {
   from { opacity: 0; }
 }
+
+/* 横着放不下时，还有内容的那一边渐隐，滑到头就没了；浏览器不支持就留着滚动条 */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.fade-x { --fade: 2rem; scroll-padding-inline: var(--fade); scrollbar-width: thin; }
+@supports (animation-timeline: scroll()) {
+  .fade-x {
+    scrollbar-width: none;
+    mask: linear-gradient(#000, #000) no-clip subtract, linear-gradient(to right, #000, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip, linear-gradient(to right, transparent, #000) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation: fade-start 1s linear both, fade-end 1s linear both; /* 时长要写：不写会被构建工具补成 0s，动画就不跟滚动走了 */
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade), calc(100% - var(--fade)) 100%;
+  }
+}
+@keyframes fade-start { to { --fade-start: var(--fade); } }
+@keyframes fade-end { from { --fade-end: var(--fade); } }
 
 /* 首页背景：图纸点阵；中间留给标题，四周淡出 */
 .dots, .dots-lit { --dot: color-mix(in oklch, var(--foreground) 16%, transparent); background: radial-gradient(circle, var(--dot) 1px, transparent 1.2px) center / 22px 22px; }

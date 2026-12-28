@@ -1,8 +1,10 @@
 {
   "name": "ddd-atlas",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
-  "publishConfig": { "registry": "https://registry.npmjs.org/" },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/scdadaguo-ye/domain-atlas.git"
