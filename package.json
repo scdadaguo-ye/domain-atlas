@@ -7,6 +7,7 @@
     "type": "git",
     "url": "git+https://github.com/scdadaguo-ye/domain-atlas.git"
   },
+  "homepage": "https://scdadaguo-ye.github.io/domain-atlas/",
   "description": "Clickable DDD domain model diagrams from YAML / 用 YAML 描述领域模型，生成可点击的领域模型图",
   "keywords": [
     "ddd",
@@ -43,7 +44,8 @@
     "build": "npm --prefix web ci && npm --prefix web run build",
     "prepack": "npm run build",
     "prepublishOnly": "npm test",
-    "example": "node src/cli.mjs build examples/shop examples/order"
+    "example": "node src/cli.mjs build examples/shop examples/order",
+    "site": "node site/build.mjs"
   },
   "dependencies": {
     "yaml": "^2.9.1"

@@ -1,4 +1,4 @@
-name: Demo site
+name: Website
 
 on:
   push:
@@ -27,12 +27,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
-      - run: node src/cli.mjs build examples/shop examples/order -o _site
-      # 演示站的访客要能找到仓库；只改这里的产物，工具生成的网页不带这个链接
-      - run: |
-          link='<a href="https://github.com/${{ github.repository }}" style="position:fixed;top:12px;left:12px;padding:6px 10px;background:#fff;border:1px solid #ddd;border-radius:6px;font:13px/1.2 system-ui,sans-serif;color:#222;text-decoration:none">domain-atlas · GitHub ↗</a>'
-          sed -i "s|</body>|$link</body>|" _site/index.html
-          grep -q 'domain-atlas · GitHub' _site/index.html
+      - run: npm run site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

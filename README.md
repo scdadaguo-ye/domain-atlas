@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-**[Live demo →](https://scdadaguo-ye.github.io/domain-atlas/#shop)** click around a generated diagram, nothing to install.
+**[Website](https://scdadaguo-ye.github.io/domain-atlas/)** · **[Live demo →](https://scdadaguo-ye.github.io/domain-atlas/demo/#shop)** click around a generated diagram, nothing to install.
 
 Describe a DDD domain model in YAML and get a **clickable domain model diagram**: click any concept to see its definition, what each enum value means, its rules and its relations.
 
@@ -134,6 +134,8 @@ git clone https://github.com/scdadaguo-ye/domain-atlas.git
 cd domain-atlas && npm install
 npm test
 ```
+
+The website is in `site/`: `npm run site` writes it to `_site/`, with the diagram and definitions taken from `examples/`.
 
 The code is in `src/`: `model` reads the YAML → `layout` and `route` compute positions and lines → `concepts` links the glossary → `svg`, `mermaid` and `page/` write the output. Colours and font sizes are all in `style.mjs`. Messages are written in both languages where they are used: `t('中文', 'English')`. Code comments are in Chinese.
 

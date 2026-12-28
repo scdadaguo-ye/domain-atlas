@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-**[在线演示 →](https://scdadaguo-ye.github.io/domain-atlas/#order)** 不用安装，直接点着看生成出来的图。
+**[官网](https://scdadaguo-ye.github.io/domain-atlas/zh/)** · **[在线演示 →](https://scdadaguo-ye.github.io/domain-atlas/demo/#order)** 不用安装，直接点着看生成出来的图。
 
 用 YAML 描述领域模型，生成**能点击的领域模型图**：点图上任何一个概念，就能看到它的定义、枚举每个取值的意思、约束和关系。
 
@@ -85,6 +85,8 @@ git clone https://github.com/scdadaguo-ye/domain-atlas.git
 cd domain-atlas && npm install
 npm test
 ```
+
+官网在 `site/`：`npm run site` 生成到 `_site/`，里面的图和词条取自 `examples/`。
 
 代码在 `src/`：`model` 读 YAML → `layout` 和 `route` 算位置与走线 → `concepts` 关联词表 → `svg`、`mermaid`、`page/` 输出。颜色和字号都在 `style.mjs`。
 
