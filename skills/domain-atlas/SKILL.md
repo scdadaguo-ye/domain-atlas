@@ -32,7 +32,7 @@ node <this skill's directory>/scripts/atlas.mjs build <model dir>   # write the 
 3. **Glossary first, model second.** Settle the names, then the diagram stays consistent. Use terms the glossary already has. Where code and glossary differ, the glossary wins.
 4. **`check` until no ✗ is left.** Go through the other messages one by one: fix what can be fixed, and explain in the report what you leave.
 5. **`build`, then look at it.** If you have a browser tool, open `dist/*.html` and take a screenshot. Look for lines that take detours and text on top of other text, and move boxes as described in "Fixing the layout". If you cannot look at it, say so.
-6. **Report.**
+6. **Report**, and if `build` printed "Not in the gallery yet" (「改动还没推送到图库」), end the report by reminding the user to publish. See "The gallery".
 
 ## How to decide
 
@@ -78,7 +78,9 @@ Edit `layout.yaml` in three cases only: `check` reports ✗ layout, you can see 
 
 ## The gallery
 
-A gallery collects the diagrams of all projects on a machine in the private network. Use it only when the user asks to publish, or to continue a diagram that is not in the current project.
+A gallery collects the diagrams of all projects on a machine in the private network.
+
+**Every time you created or changed a diagram, the user must be reminded to publish it**, otherwise others keep seeing the old one. `build` compares with the last published state and says so when something is pending; no such message means there is nothing to remind about. Make it the last line of the report, on its own, and ask: "The gallery still has the old version. Shall I publish it now?" (「图库里还是旧版本，要现在推送吗？」). Publish only after the user agrees, or right away if they already asked for it in this task. If they change something afterwards, remind them again.
 
 ```bash
 … atlas.mjs publish <model dir>                    # name in the gallery: <repository>/<model id>
@@ -97,3 +99,4 @@ In a few sentences:
 - Where the web page is (and its gallery address if published), how many classes and relations it has.
 - **What you decided**: what you inferred from the sources, e.g. which class you made an aggregate root and why.
 - **What needs confirming**: meanings to be confirmed, contradictions in the sources, messages you left in place.
+- **Last line, if the gallery is behind**: the reminder to publish.

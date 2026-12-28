@@ -68,6 +68,7 @@ domain-atlas publish docs/domain-model --to http://192.168.1.20:8090
 domain-atlas pull my-project/shop
 ```
 
+- 用上图库以后，改动还没推送时，`build` 会提醒你。
 - 别人在你之后更新过，`publish` 会停下来提醒，不会直接盖掉。
 - 没有登录：能连上这台机器的人都能看、能发布，所以要放在内网。`publish` 会拒绝公网地址。
 - 想公开展示，就 `build` 出 HTML，放到任何能放网页的地方；本仓库用的是 GitHub Pages。

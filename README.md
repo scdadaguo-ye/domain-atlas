@@ -107,6 +107,7 @@ domain-atlas publish docs/domain-model --to http://192.168.1.20:8090
 domain-atlas pull my-project/shop
 ```
 
+- Once you use a gallery, `build` reminds you whenever a change has not been published yet.
 - If someone published a newer version in the meantime, `publish` stops instead of replacing it.
 - There is no login: anyone who can reach the machine can view and publish. Keep it in a private network. `publish` refuses public addresses.
 - For a public site, build the page and host the HTML file anywhere, as this repository does with GitHub Pages.

@@ -11,7 +11,7 @@ import { importSvg } from './import-svg.mjs';
 import { arrange, mergeLayout, readLayout } from './layout.mjs';
 import { toMermaid } from './mermaid.mjs';
 import { InputError, readModel } from './model.mjs';
-import { publish, pull } from './publish.mjs';
+import { publish, pull, unpublished } from './publish.mjs';
 import { exportSvg, interactiveSvg } from './svg.mjs';
 import { LANGUAGES, pick, systemLanguage } from './text.mjs';
 
@@ -107,6 +107,8 @@ export function webpage(projects, theme) {
 // 给人直接看的图：不带枚举区
 const picture = p => exportSvg(arrange(p.model, existsSync(p.layoutFile) ? readLayout(read(p.layoutFile)) : {}, p.words(), { panel: false }), p.model);
 
+const sourcesOf = p => ({ 'model.yaml': read(p.file), 'GLOSSARY.md': read(p.glossaryFile), 'layout.yaml': existsSync(p.layoutFile) ? read(p.layoutFile) : '' });
+
 function build(targets, { output, theme, svg, mermaid }) {
   const projects = targets.map(load);
   const ids = projects.map(p => p.model.id), twice = ids.find((id, i) => ids.indexOf(id) !== i);
@@ -122,16 +124,17 @@ function build(targets, { output, theme, svg, mermaid }) {
     if (mermaid) files.push(save(`${p.model.id}.mmd`, toMermaid(p.model, p.words())));
   }
   files.unshift(save(projects.length > 1 ? 'index.html' : `${projects[0].model.id}.html`, webpage(projects, theme)));
-  console.log(`\n${pick(projects[0].model.language)('已生成', 'Written')}\n${files.map(f => `  ${f}`).join('\n')}`);
+  const t = pick(projects[0].model.language), pending = projects.filter(p => unpublished(resolve(p.dir), sourcesOf(p)));
+  console.log(`\n${t('已生成', 'Written')}\n${files.map(f => `  ${f}`).join('\n')}`);
+  if (pending.length) console.log(`\n${t('! 改动还没推送到图库，确认没问题后记得运行：', '! Not in the gallery yet. Once you are happy with it, remember to run:')}\n  domain-atlas publish ${pending.map(p => show(p.dir)).join(' ')}`);
 }
 async function send(targets, values) {
   for (const target of targets) {
     const p = load(target), t = pick(p.model.language);
     if (report(p)) throw new InputError([t('先改掉标 ✗ 的，再发布', 'fix what is marked ✗ before publishing')]);
     remember(p);
-    const sources = { 'model.yaml': read(p.file), 'GLOSSARY.md': read(p.glossaryFile), 'layout.yaml': existsSync(p.layoutFile) ? read(p.layoutFile) : '' };
     const summary = Object.entries(p.info.stats).map(([k, n]) => `${k} ${n}`).join(t('，', ', '));
-    const done = await publish({ dir: resolve(p.dir), id: p.model.id, info: { name: p.model.name, intro: p.info.intro, summary }, files: { ...sources, 'index.html': webpage([p], 'paper'), 'preview.svg': picture(p) } }, values, say);
+    const done = await publish({ dir: resolve(p.dir), id: p.model.id, info: { name: p.model.name, intro: p.info.intro, summary }, files: { ...sourcesOf(p), 'index.html': webpage([p], 'paper'), 'preview.svg': picture(p) } }, values, say);
     console.log(`\n${done.unchanged ? say(`没有变化，还是版本 ${done.version}`, `No changes, still version ${done.version}`) : say(`已发布版本 ${done.version}`, `Published version ${done.version}`)}\n  ${done.url}`);
   }
 }

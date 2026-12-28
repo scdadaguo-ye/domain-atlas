@@ -207,6 +207,8 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   assert.match((await run('publish', mine, '--to', origin, '--as', '../x')).out, /项目\/图/);
   assert.match((await run('publish', mine, '--to', origin, '--as', '商城/订单')).out, /已发布版本 1/);
   assert.match((await run('publish', mine)).out, /没有变化，还是版本 1/);
+  const reminded = async dir => /还没推送到图库/.test((await run('build', dir)).out);
+  assert.equal(await reminded(mine), false);
 
   cpSync(mine, other, { recursive: true });
   edit(other, '至少有一个订单行', '至少要有一个订单行');
@@ -215,8 +217,11 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
 
   assert.match((await run('pull', '商城/订单', '-o', copy)).out, /已取回版本 1/);
   assert.match((await run('pull', '商城/订单', '-o', copy)).out, /已经存在/);
+  assert.equal(await reminded(copy), false);
   edit(copy, '已关闭后不能再改', '已关闭后不能再改<b>');
+  assert.equal(await reminded(copy), true);
   assert.match((await run('publish', copy)).out, /已发布版本 2/);
+  assert.equal(await reminded(copy), false);
   edit(mine, 'name: 订单', 'name: 订单中心');
   assert.match((await run('publish', mine)).out, /已经是版本 2/);
   assert.match((await run('publish', mine, '--force')).out, /已发布版本 3/);
@@ -237,9 +242,10 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
 
 test('命令行：新建、生成、检查，且不覆盖已有文件', () => {
   const dir = join(mkdtempSync(join(tmpdir(), 'atlas-')), 'shop'), cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
-  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'zh_CN.UTF-8' } });
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'zh_CN.UTF-8', XDG_CONFIG_HOME: join(dir, 'config') } });
   assert.equal(run('init', dir).status, 0);
-  assert.equal(run('build', dir).status, 0);
+  const built = run('build', dir);
+  assert.deepEqual([built.status, /图库/.test(built.stdout)], [0, false]); // 没配过图库就不提醒
   assert.deepEqual(['dist/shop.html', 'dist/shop.svg', 'dist/shop.mmd', 'layout.yaml'].map(f => existsSync(join(dir, f))), [true, false, false, true]);
   assert.equal(run('build', dir, '--svg', '--mermaid').status, 0);
   for (const f of ['dist/shop.svg', 'dist/shop.mmd']) assert.ok(existsSync(join(dir, f)), f);
