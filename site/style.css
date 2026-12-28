@@ -35,7 +35,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 p code { font: .88em var(--mono); color: var(--ink); white-space: nowrap; }
 .wrap { width: 100%; max-width: calc(1120px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
-section.wrap:not(.hero) { padding-top: var(--gap); }
+section.wrap:not(.hero, .facts) { padding-top: var(--gap); }
 
 /* ---------- 顶栏 ---------- */
 
@@ -141,7 +141,6 @@ figcaption { margin-top: 16px; text-align: center; font-size: 13px; color: var(-
 .head { max-width: 640px; margin-bottom: 40px; }
 .head > p:not(.eyebrow) { margin-top: 16px; }
 .eyebrow { margin-bottom: 12px; font: 500 12px var(--mono); color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .split { display: grid; grid-template-columns: 5fr 6fr; gap: 32px 64px; align-items: center; }
 .split > * { min-width: 0; }
 .split .head { margin-bottom: 0; }
@@ -155,6 +154,29 @@ figcaption { margin-top: 16px; text-align: center; font-size: 13px; color: var(-
 .noted { display: flex; gap: 2ch; } /* 注释太长时在自己那一栏里折行，不打乱缩进 */
 .noted span { flex: none; }
 .noted i { flex: 1 0 20ch; }
+/* ---------- 从 YAML 长成图：没有脚本、窄屏或减少动态效果时，就是画好的图和完整的代码 ---------- */
+
+.grow { max-width: calc(1280px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.bench { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 16px; align-items: stretch; }
+.easel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.canvas { flex: 1; min-height: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); }
+.canvas svg { display: block; width: 100%; height: 100%; }
+.easel [data-until] { display: none; }
+
+.live { height: calc(100vh - 60px + var(--steps) * 38px); } /* 每行 38px 的滚动距离 */
+.live .bench { position: sticky; top: 76px; height: calc(100vh - 92px); max-height: 760px; }
+.live .code pre { overflow: hidden; }
+.live .code code { display: block; transition: translate .4s var(--ease-out); }
+.live .line { opacity: .16; transition: opacity .25s ease, background-color .25s ease; }
+.live .line.on { opacity: 1; }
+.live .line.now { background: #d3e5ff; box-shadow: 0 0 0 100vmax #d3e5ff; clip-path: inset(0 -100vmax); }
+.live [data-s] { opacity: 0; transition: opacity .35s ease; }
+.live [data-s].on { opacity: 1; }
+.live [data-until] { display: inline; }
+.live .pen { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .7s var(--ease-in-out), opacity .05s linear; }
+.live .pen.on { stroke-dashoffset: 0; }
+.live .fresh.on { fill: var(--blue); font-weight: 600; }
+
 .terminal .code { background: #0a0a0a; border-color: #0a0a0a; box-shadow: var(--shadow); }
 .terminal .bar { border-color: #262626; color: #a1a1a1; }
 .terminal pre { color: #ededed; }
@@ -201,11 +223,11 @@ footer p + p { display: flex; justify-content: center; gap: 24px; margin-top: 8p
 .rise { animation: rise .7s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
-.js [data-reveal] :is(.head, .pair > .code, .card, .steps li, .terminal, .agent > *, .shot, .note, .end h2, .end .act) { transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); transition-delay: calc(var(--i, 0) * 80ms); }
-.js [data-reveal]:not(.in) :is(.head, .pair > .code, .card, .steps li, .terminal, .agent > *, .shot, .note, .end h2, .end .act) { opacity: 0; transform: translateY(20px); transition: none; }
-/* 代码、终端、步骤一行行出来，读起来像在打字 */
-.js [data-reveal] :is(.pair, .terminal) .line { transition: opacity .3s ease, translate .3s var(--ease-out); transition-delay: calc(var(--i) * 35ms + 150ms); }
-.js [data-reveal]:not(.in) :is(.pair, .terminal) .line { opacity: 0; translate: -6px 0; transition: none; }
+.js [data-reveal] :is(.head, .card, .steps li, .terminal, .agent > *, .shot, .note, .end h2, .end .act) { transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); transition-delay: calc(var(--i, 0) * 80ms); }
+.js [data-reveal]:not(.in) :is(.head, .card, .steps li, .terminal, .agent > *, .shot, .note, .end h2, .end .act) { opacity: 0; transform: translateY(20px); transition: none; }
+/* 终端一行行出来，读起来像在打字 */
+.js [data-reveal] .terminal .line { transition: opacity .3s ease, translate .3s var(--ease-out); transition-delay: calc(var(--i) * 35ms + 150ms); }
+.js [data-reveal]:not(.in) .terminal .line { opacity: 0; translate: -6px 0; transition: none; }
 .js [data-reveal] .agent li { transition: opacity .4s ease, translate .4s var(--ease-out); transition-delay: calc(var(--i) * 380ms + 300ms); }
 .js [data-reveal]:not(.in) .agent li { opacity: 0; translate: 0 8px; transition: none; }
 .js [data-reveal] .steps li::after { transition: transform .5s var(--ease-in-out); transition-delay: calc(var(--i, 0) * 250ms + 400ms); }
@@ -225,17 +247,19 @@ footer p + p { display: flex; justify-content: center; gap: 24px; margin-top: 8p
   .screen { grid-template-columns: minmax(0, 1fr); }
   .sheet { height: clamp(320px, 52vh, 460px); }
   .panel { height: 320px; border-left: 0; border-top: 1px solid var(--hairline); }
-  .split { grid-template-columns: minmax(0, 1fr); }
+  .split, .bench { grid-template-columns: minmax(0, 1fr); }
   .legend { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 760px) {
   :root { --gap: 88px; --gutter: 20px; }
   .hero { padding-block: 48px 40px; }
-  .pair, .three, .steps { grid-template-columns: minmax(0, 1fr); }
+  .three, .steps { grid-template-columns: minmax(0, 1fr); }
   .steps { gap: 32px; }
   .steps li::after { display: none; }
   .sheet { overflow: auto hidden; } /* 只能横着划，竖着划留给页面 */
   .map { width: 700px; } /* 图上的字不能再小，窄屏横着滑 */
+  .canvas svg { width: 680px; height: auto; }
+  .noted i { flex: 1 1 0; min-width: 0; }
 }
 @media (max-width: 480px) {
   .top { padding-inline: 16px; font-size: 13px; }

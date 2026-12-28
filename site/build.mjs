@@ -64,6 +64,54 @@ function plate({ model, scene, info: { concepts }, layoutSource, words }, base, 
 </figure>`;
 }
 
+// ---------- 从 YAML 长成图：每个图形记下自己是哪一行写出来的 ----------
+
+function grow({ layoutSource, words }, yaml, md, t) {
+  // 示例的第一个上下文，加上两头都在里面的关系。这是一份能单独运行的 model.yaml，右边的图就是拿它算的
+  const [, second] = [...yaml.matchAll(/^ {2}\S/gm)], head = yaml.slice(yaml.indexOf('\n') + 1, second.index).trimEnd();
+  const names = [...head.matchAll(/^ {4}(\S.*):/gm)].map(m => m[1]);
+  const inside = yaml.split('\n').filter(l => /^ {2}- \{/.test(l) && l.match(/\[(.+?)\]/)[1].split(', ').every(n => names.includes(n)));
+  const source = `${head}\n\nrelations:\n${inside.join('\n')}`, lines = source.split('\n');
+  const model = readModel(source), scene = arrange(model, readLayout(layoutSource), words(), { panel: false });
+  const find = (test, from = 0, to = lines.length) => {
+    const at = lines.findIndex((l, i) => i >= from && i < to && test(l));
+    if (at < 0) throw new Error('官网的动画对不上 YAML 的行');
+    return at;
+  };
+
+  const first = names[0], enumName = head.match(t(/^ +状态: (\S+)/m, /^ +status: (\S+)/m))[1];
+  const term = name => md.split(/\n\n+/).find(b => b.startsWith(`**${name}**`)).trim();
+  const glossary = `${term(first)}\n\n${term(enumName)}`, total = lines.length + glossary.split('\n').length;
+
+  const steps = new Map([['c0', () => find(l => /^ {2}\S/.test(l))]]);
+  scene.boxes.forEach((b, i) => {
+    const from = find(l => l.startsWith(`    ${b.name}:`)), to = names[i + 1] ? find(l => l.startsWith(`    ${names[i + 1]}:`)) : find(l => l === 'relations:');
+    const line = start => find(l => l.trim().startsWith(start), from, to);
+    steps.set(b.o, s => !s.text ? (s.draw.includes('fill-opacity') ? line('kind:') : from) : s.text === b.name ? from : s.text.startsWith('«') ? line('kind:') : line(`${s.text.split(' : ')[0]}:`));
+    for (const n of b.notes) steps.set(n.o, s => line(s.text ? `- ${s.text.replace(/^\{|\}$/g, '')}` : 'rules:'));
+  });
+  scene.rels.forEach((r, i) => steps.set(r.o, () => find(l => l === inside[i])));
+
+  const mark = (tag, step, more = '') => tag.replace(/<(\w+)/g, `<$1 data-s="${step}"${more}`);
+  const shapes = scene.shapes.filter(s => s.o ? steps.has(s.o) : !s.paper && (s.draw?.includes('rx="4"') || s.fill === '#777')).map(s => {
+    const step = s.o ? steps.get(s.o)(s) : find(l => l.trim().startsWith('aggregate:'));
+    const svg = exportSvg({ shapes: [s], view: [0, 0, 1, 1] }, model).match(/<\/desc>\n([\s\S]*)\n<\/svg>/)[1];
+    if (s.draw) return mark(svg, step, /dasharray|fill-opacity|polygon/.test(svg) ? '' : ' class="pen" pathLength="1"');
+    // 枚举的取值写在词表里：词表出现之前，图上只有枚举的名字
+    const raw = `${s.text.split(' : ')[0]} : ${enumName}`;
+    return s.o === scene.boxes[0].o && lines[step].includes(`: ${enumName}`)
+      ? mark(svg.replace(/>[^<]*</, `>${escape(raw)}<`), step, ` data-until="${total - 1}"`) + mark(svg, total - 1, ' class="fresh"') : mark(svg, step);
+  });
+  const [c] = scene.contexts, view = [c.x - 10, c.y - 10, c.w + 20, c.h + 20];
+  return `<div class="grow" style="--steps:${total}"><div class="bench">
+  ${block('model.yaml', source, false, t)}
+  <div class="easel">
+    <div class="canvas" tabindex="0" role="region" aria-label="${t('示例图', 'Example diagram')}"><svg viewBox="${view.join(' ')}" font-family="PingFang SC, Microsoft YaHei, sans-serif" role="img" aria-label="${t('由 model.yaml 画出来的图', 'The diagram drawn from this model.yaml')}">${shapes.join('')}</svg></div>
+    ${block('GLOSSARY.md', glossary, false, t)}
+  </div>
+</div></div>`;
+}
+
 // ---------- 其他片段 ----------
 
 let blocks = 0;
@@ -76,13 +124,6 @@ const block = (name, text, copy, t) => {
   return `<div class="code"><div class="bar"><span>${name}</span>${copy ? copyButton(id, name, t) : ''}</div><pre tabindex="0"><code id="${id}">${text.split('\n').map(line).join('')}</code></pre></div>`;
 };
 const copyButton = (id, what, t) => `<span class="copy"><span role="status"></span><button type="button" data-copy="${id}" aria-label="${t(`复制：${what}`, `Copy: ${what}`)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5v-3h8v8h-3M2.5 5.5h8v8h-8z"/></svg></button></span>`;
-
-// 示例里第一个上下文的那一段
-const firstContext = yaml => {
-  const [, second] = [...yaml.matchAll(/^ {2}\S/gm)];
-  return yaml.slice(yaml.indexOf('\n') + 1, second.index).trimEnd();
-};
-const firstSection = md => md.split(/\n(?=## )/).slice(0, 2).join('\n').trim();
 
 // 故意写错两处，看工具怎么说
 function mistakes(yaml, p, t) {
@@ -151,8 +192,10 @@ ${t('', `<script>/^#(shop|order)(\\/|$)/.test(location.hash) && location.replace
 </div>
 
 <section class="wrap" data-reveal>
-  ${head(t('怎么用', 'How it works'), t('两个文本文件，生成一个网页', 'Two text files in, one web page out'))}
-  <div class="pair">${code('model.yaml', firstContext(yaml), false)}${code('GLOSSARY.md', firstSection(md), false)}</div>
+  ${head(t('怎么用', 'How it works'), t('写一行，图上多一笔', 'Write a line, get a stroke'), t('model.yaml 写有哪些东西、怎么连；GLOSSARY.md 写每个词是什么意思。两个文本文件，生成一个网页。', 'model.yaml says what exists and how it connects. GLOSSARY.md says what each word means. Two text files in, one web page out.'))}
+</section>
+${grow(p, yaml, md, t)}
+<section class="wrap facts" data-reveal>
   <div class="cards three">
     ${fact(0, t('不用管坐标', 'No coordinates to write'), t('框多大、线怎么走由工具算。摆好的位置会存下来，改内容不会打乱排版。', 'Box sizes and lines are computed. Positions are saved, so editing the model does not reshuffle the diagram.'))}
     ${fact(1, t('结果是一个 HTML 文件', 'One HTML file'), t('双击就能开，可以直接发给别人。需要时也能导出 SVG 和 Mermaid。', 'Double-click to open it, or send it to someone. SVG and Mermaid are available on request.'))}

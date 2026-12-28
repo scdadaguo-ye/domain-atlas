@@ -90,6 +90,36 @@ plate.addEventListener('click', e => {
 select(all[0].dataset.entry);
 requestAnimationFrame(() => requestAnimationFrame(() => focus.classList.add('ready'))); // 首次定位不要从角落飞过来
 
+// 从 YAML 长成图：滚到第几行，图就画到第几行。往回滚会擦掉，状态只由滚动位置决定
+const growing = document.querySelector('.grow'), roomy = matchMedia('(min-width: 981px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)');
+const lines = [...growing.querySelectorAll('.line')], strokes = [...growing.querySelectorAll('[data-s]')];
+let shown = -1, queued = false;
+function draw() {
+  queued = false;
+  if (!roomy.matches) return;
+  const step = Math.max(-1, Math.min(lines.length - 1, Math.floor((innerHeight * 0.45 - growing.getBoundingClientRect().top) / 38)));
+  if (step === shown) return;
+  shown = step;
+  lines.forEach((l, i) => { l.classList.toggle('on', i <= step); l.classList.toggle('now', i === step && step < lines.length - 1); });
+  for (const s of strokes) s.classList.toggle('on', s.dataset.s <= step && !(s.dataset.until <= step));
+  for (const code of growing.querySelectorAll('code')) { // 窗口矮、代码放不下时，跟着当前行往上走
+    const now = [...code.children].findLast(l => l.classList.contains('on')), pre = code.parentElement;
+    const room = pre.clientHeight - 28, over = code.offsetHeight - room;
+    code.style.translate = `0 ${-Math.max(0, Math.min(over, now ? now.offsetTop - code.offsetTop - room * 0.6 : 0))}px`;
+  }
+}
+const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+function fit() {
+  growing.classList.toggle('live', roomy.matches);
+  shown = -2;
+  for (const code of growing.querySelectorAll('code')) code.style.translate = '';
+  draw();
+}
+addEventListener('scroll', onScroll, { passive: true });
+addEventListener('resize', fit);
+roomy.addEventListener('change', fit);
+fit();
+
 // 各节滚到时出现一次
 document.documentElement.classList.add('js');
 const reveal = new IntersectionObserver(found => {
