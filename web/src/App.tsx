@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { CloudAlert, FileQuestion, RotateCw, Search as SearchIcon } from "lucide-react"
+import { BookOpen, CloudAlert, FileQuestion, RotateCw, Search as SearchIcon } from "lucide-react"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import { Detail } from "@/components/detail"
 import { Empty } from "@/components/empty"
@@ -83,9 +83,11 @@ export default function App() {
 function Bar({ home, onSearch }: { home: boolean; onSearch: () => void }) {
   return (
     <div className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-background/80 px-4 backdrop-blur-md sm:px-6">
-      <a href="#/" className="rounded-md font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{t("领域图库", "Domain gallery")}</a>
-      {!home && <Button variant="ghost" className="ml-auto text-muted-foreground" onClick={onSearch}><SearchIcon />{t("搜索", "Search")}<kbd className="hidden font-mono text-xs sm:inline">⌘K</kbd></Button>}
-      <ThemeButton className={buttonVariants({ variant: "ghost", size: "icon", className: home ? "ml-auto" : "" })} />
+      <a href="#/" className="mr-auto rounded-md font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{t("领域图库", "Domain gallery")}</a>
+      {!home && <Button variant="ghost" className="text-muted-foreground" onClick={onSearch}><SearchIcon />{t("搜索", "Search")}<kbd className="hidden font-mono text-xs sm:inline">⌘K</kbd></Button>}
+      {/* noreferrer：不把内网地址带给外面的网站 */}
+      <a href={t("https://scdadaguo-ye.github.io/domain-atlas/zh/", "https://scdadaguo-ye.github.io/domain-atlas/")} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", className: "text-muted-foreground" })}><BookOpen />{t("使用说明", "Guide")}</a>
+      <ThemeButton className={buttonVariants({ variant: "ghost", size: "icon" })} />
     </div>
   )
 }
