@@ -71,9 +71,15 @@ export function gallery(root, t, { web = fileURLToPath(new URL('../web/dist', im
     if (!concepts.has(page)) concepts.set(page, described(readFileSync(page, 'utf8')));
     return concepts.get(page);
   };
+  const sizes = new Map();
+  const sizeOf = (project, id, version) => { // 图的宽高，前端据此让预览图和真正的图落在同一处
+    const picture = file(project, id, version, 'preview.svg');
+    if (!sizes.has(picture)) sizes.set(picture, readFileSync(picture, 'utf8').match(/viewBox="\S+ \S+ ([\d.]+) ([\d.]+)"/)?.slice(1).map(Number) ?? [16, 9]);
+    return sizes.get(picture);
+  };
   const index = () => all().map(({ project, id, version }) => {
     const { model, concepts } = conceptsOf(project, id, version);
-    return { project, id, model, concepts, versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, note: m.note, time: m.time, stats: stats(m.summary) })) };
+    return { project, id, model, concepts, versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, note: m.note, time: m.time, size: sizeOf(project, id, m.version), stats: stats(m.summary) })) };
   });
 
   // ---------- MCP ----------

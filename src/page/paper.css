@@ -7,7 +7,7 @@
   --hair: #e6e6e6;
   --desk: #f6f5f4;
   --pen: #0075de;
-  --panel: 432px;
+  --panel: 432px; /* 图库的 web/src/components/viewer.tsx 按这个宽度摆预览图，一起改 */
   --lift: 0 .175px 1.041px rgb(0 0 0 / .01), 0 .8px 2.925px rgb(0 0 0 / .02), 0 2.025px 7.847px rgb(0 0 0 / .027), 0 4px 18px rgb(0 0 0 / .04);
   color-scheme: light;
   font: 15px/1.6 Inter, -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;

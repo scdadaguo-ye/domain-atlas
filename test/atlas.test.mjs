@@ -247,6 +247,8 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   assert.ok(diagram.concepts.some(c => c.kind === 'box' && c.name === '订单行'));
   assert.ok(diagram.concepts.find(c => c.name === '订单').avoid.includes('购买单据')); // 图库里搜不用的叫法也要找得到
   assert.ok(diagram.versions[0].stats.some(s => s.label === '类' && s.value > 0));
+  const drawn = JSON.parse((await page(`${at}/3/index.html`)).text.match(/id="data">([\s\S]*?)<\/script>/)[1])[0];
+  assert.deepEqual(diagram.versions[0].size, (drawn.rest ?? drawn.view).slice(2)); // 预览图和网页里的图一样大，打开时才接得上
 
   // 别人传的内容：网页和图进沙箱，源文件只当纯文本
   const shown = await page(`${at}/2/index.html`);
