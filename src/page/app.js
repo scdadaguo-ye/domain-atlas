@@ -92,12 +92,32 @@ function zoom(factor, cx = size().w / 2, cy = size().h / 2) {
 function fit() { fitted = true; fly(frame(whole())); }
 
 const at = e => { const r = paper.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+// 滑动就是移动画面；图的边缘最多移到画面中间，免得惯性一下滑没影
+function pan(dx, dy) {
+  cancelAnimationFrame(flight);
+  fitted = false;
+  const [x, y, w, hh] = whole(), s = size(), cx = s.w / view.k / 2, cy = s.h / view.k / 2;
+  const move = (now, by, from, to) => Math.max(Math.min(now, from), Math.min(Math.max(now, to), now + by));
+  show({ ...view, x: move(view.x + cx, dx / view.k, x, x + w) - cx, y: move(view.y + cy, dy / view.k, y, y + hh) - cy });
+}
+// 触控板双指张合，浏览器报成按着 Ctrl 的滚轮；鼠标按住 Ctrl 或 ⌘ 滚也是缩放
 paper.addEventListener('wheel', e => {
   e.preventDefault();
   hideTip();
-  const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
-  zoom(Math.exp(-Math.max(-60, Math.min(60, delta)) * (e.ctrlKey ? .012 : .004)), ...at(e));
+  const unit = e.deltaMode === 1 ? 16 : 1;
+  if (e.ctrlKey || e.metaKey) zoom(Math.exp(-Math.max(-25, Math.min(25, e.deltaY * unit)) * (e.ctrlKey ? .012 : .004)), ...at(e));
+  else pan(e.deltaX * unit, e.deltaY * unit);
 }, { passive: false });
+// Safari 的双指张合是另一套事件；触屏上的由下面的指针事件处理，不重复算
+let pinched = 1;
+paper.addEventListener('gesturestart', e => { e.preventDefault(); pinched = 1; });
+paper.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if (pointers.size) return;
+  hideTip();
+  zoom(e.scale / pinched, ...at(e));
+  pinched = e.scale;
+});
 
 const pointers = new Map();
 let travelled = 0;
