@@ -1,6 +1,6 @@
 import { t } from "@/text"
 
-export type Version = { version: number; name: string; intro: string; author: string; time: string; stats: { label: string; value: number }[] }
+export type Version = { version: number; name: string; intro: string; author: string; note?: string; time: string; stats: { label: string; value: number }[] }
 export type Concept = { key: string; name: string; kind: "box" | "enum" | "term"; about: string; avoid: string[] }
 export type Diagram = { project: string; id: string; model: string; concepts: Concept[]; versions: Version[] }
 

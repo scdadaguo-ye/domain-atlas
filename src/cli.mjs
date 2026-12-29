@@ -21,11 +21,12 @@ const help = () => say(`domain-atlas：用 YAML 描述领域模型，生成可�
   domain-atlas import <旧图.svg> <词表.md> -o <目录>   把早期手画的 SVG 转成 YAML
 
   domain-atlas serve <数据目录> [--port 8090] [--host 0.0.0.0]   在内网机器上开一个图库，AI 可以用 MCP 连 /mcp
-  domain-atlas publish <目录>... [--to 图库地址]   把图和源文件发布到图库；地址第一次写了就会记住
+  domain-atlas publish <目录>... -m "改了什么" [--to 图库地址]   把图和源文件发布到图库；地址第一次写了就会记住
   domain-atlas pull <项目/图> [-o 目录]           从图库取回源文件接着改
 
   --svg、--mermaid        build 时另外生成 SVG、Mermaid
   --url 网址              serve 时告诉 AI 的图库网址，默认是它连过来用的地址
+  -m, --message 说明      publish 时写这次改了什么，会显示在历史版本里；第一次发布可以不写
   --as 项目/图            publish 时指定图库里的名称，默认是「仓库名/模型 id」
   --force                 publish 时覆盖别人更新过的图（旧版本会保留）
   --theme paper|classic   网页外观，默认 paper
@@ -39,11 +40,12 @@ const help = () => say(`domain-atlas：用 YAML 描述领域模型，生成可�
   domain-atlas import <old.svg> <glossary.md> -o <dir>   convert an early hand-drawn SVG (Chinese only) to YAML
 
   domain-atlas serve <data dir> [--port 8090] [--host 0.0.0.0]   run a gallery on a machine in your private network; agents connect to /mcp
-  domain-atlas publish <dir>... [--to <gallery>]   send diagram and source files to the gallery; the address is remembered
+  domain-atlas publish <dir>... -m "what changed" [--to <gallery>]   send diagram and source files to the gallery; the address is remembered
   domain-atlas pull <project/diagram> [-o <dir>]   fetch source files from the gallery to continue editing
 
   --svg, --mermaid        build: also write SVG, Mermaid
   --url <address>         serve: address of the gallery that agents pass on, default: the one they connected to
+  -m, --message <text>    publish: what changed, shown in the history; optional the first time
   --as <project/diagram>  publish: name in the gallery, default: <repository>/<model id>
   --force                 publish: replace a diagram someone else updated (old versions are kept)
   --theme paper|classic   look of the web page, default paper
@@ -101,7 +103,7 @@ function build(targets, { output, theme, svg, mermaid }) {
   files.unshift(save(projects.length > 1 ? 'index.html' : `${projects[0].model.id}.html`, webpage(projects, theme)));
   const t = pick(projects[0].model.language), pending = projects.filter(p => unpublished(resolve(p.dir), sourcesOf(p)));
   console.log(`\n${t('已生成', 'Written')}\n${files.map(f => `  ${f}`).join('\n')}`);
-  if (pending.length) console.log(`\n${t('! 改动还没推送到图库，确认没问题后记得运行：', '! Not in the gallery yet. Once you are happy with it, remember to run:')}\n  domain-atlas publish ${pending.map(p => show(p.dir)).join(' ')}`);
+  if (pending.length) console.log(`\n${t('! 改动还没推送到图库，确认没问题后记得运行：', '! Not in the gallery yet. Once you are happy with it, remember to run:')}\n  domain-atlas publish ${pending.map(p => show(p.dir)).join(' ')} -m "${t('改了什么', 'what changed')}"`);
 }
 async function send(targets, values) {
   for (const target of targets) {
@@ -128,7 +130,7 @@ function serve(dir, { port, host, url }) {
 async function main() {
   const { positionals: [command, ...rest], values } = parseArgs({
     allowPositionals: true, options: { output: { type: 'string', short: 'o' }, theme: { type: 'string', default: 'paper' }, lang: { type: 'string' }, help: { type: 'boolean', short: 'h' },
-      svg: { type: 'boolean' }, mermaid: { type: 'boolean' }, to: { type: 'string' }, as: { type: 'string' }, force: { type: 'boolean' },
+      svg: { type: 'boolean' }, mermaid: { type: 'boolean' }, to: { type: 'string' }, as: { type: 'string' }, force: { type: 'boolean' }, message: { type: 'string', short: 'm' },
       port: { type: 'string', default: '8090' }, host: { type: 'string', default: '127.0.0.1' }, url: { type: 'string' } },
   });
   if (values.lang && !LANGUAGES.includes(values.lang)) throw new InputError([say('--lang 只能是 en 或 zh', '--lang must be en or zh')]);
@@ -139,14 +141,14 @@ async function main() {
   const need = (n, usage) => { if (rest.length < n) throw new InputError([`${say('用法：', 'Usage: ')}domain-atlas ${usage}`]); };
   if (command === 'build') { need(1, say('build <目录>...', 'build <dir>...')); return build(rest, values); }
   if (command === 'publish') {
-    need(1, say('publish <目录>... [--to 图库地址]', 'publish <dir>... [--to <gallery>]'));
+    need(1, say('publish <目录>... -m "改了什么" [--to 图库地址]', 'publish <dir>... -m "what changed" [--to <gallery>]'));
     if (values.as && rest.length > 1) throw new InputError([say('--as 一次只能用在一个目录上', '--as works with one directory at a time')]);
     return send(rest, values);
   }
   if (command === 'pull') {
     need(1, say('pull <项目/图> [-o 目录]', 'pull <project/diagram> [-o <dir>]'));
     const { dir, version } = await pull(rest[0], values, say);
-    return console.log(say(`已取回版本 ${version}：${show(dir)}\n改完运行：domain-atlas publish ${show(dir)}`, `Fetched version ${version}: ${show(dir)}\nWhen done, run: domain-atlas publish ${show(dir)}`));
+    return console.log(say(`已取回版本 ${version}：${show(dir)}\n改完运行：domain-atlas publish ${show(dir)} -m "改了什么"`, `Fetched version ${version}: ${show(dir)}\nWhen done, run: domain-atlas publish ${show(dir)} -m "what changed"`));
   }
   if (command === 'serve') { need(1, say('serve <数据目录>', 'serve <data dir>')); return serve(rest[0], values); }
   if (command === 'check') {

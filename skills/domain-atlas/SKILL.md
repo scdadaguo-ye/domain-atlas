@@ -83,11 +83,12 @@ A gallery collects the diagrams of all projects on a machine in the private netw
 **Every time you created or changed a diagram, the user must be reminded to publish it**, otherwise others keep seeing the old one. `build` compares with the last published state and says so when something is pending; no such message means there is nothing to remind about. Make it the last line of the report, on its own, and ask: "The gallery still has the old version. Shall I publish it now?" (「图库里还是旧版本，要现在推送吗？」). Publish only after the user agrees, or right away if they already asked for it in this task. If they change something afterwards, remind them again.
 
 ```bash
-… atlas.mjs publish <model dir>                    # name in the gallery: <repository>/<model id>
+… atlas.mjs publish <model dir> -m "<what changed>"   # name in the gallery: <repository>/<model id>
 … atlas.mjs pull <project/diagram> -o <new dir>    # fetch the source files
 ```
 
 - **Address.** It is remembered after the first `--to http://host:port`. If the tool says it is unknown, ask the user. Never write it into the project.
+- **What changed** (`-m`) is required for every version after the first and is shown in the history. Write it yourself from what you changed, in the language of the model, in one or two sentences a colleague understands: name the concepts and say why, e.g. 「退款加了『已拒绝』状态，客服驳回后要留记录」. Not "updated the model". If you did not make the change, compare with the last version (`pull` it into a temporary directory) instead of guessing.
 - **"Already at version N"** means someone else published in between. `pull` into a temporary directory, merge their changes into the model here, then publish with `--force`. Never use `--force` without having compared.
 - **After `pull`**, `glossary:` in `model.yaml` points to the copy next to it; the comment on that line says where it was. Restore it when you move the files back into the project.
 - **The gallery's MCP tools** (`search_concepts`, `read_diagram`, `save_diagram`, …), if you have them: use `search_concepts` to look up terms at any time. Change a diagram through `save_diagram` only when its source files are not in a repository you can edit; otherwise change the files and `publish`, so that both stay the same.

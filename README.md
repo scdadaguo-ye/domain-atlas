@@ -104,11 +104,13 @@ domain-atlas serve ./atlas-data --host 0.0.0.0 --port 8090
 # in a project: the address is needed once, then remembered on your computer
 domain-atlas publish docs/domain-model --to http://192.168.1.20:8090
 
-# on another computer: fetch, edit, publish again
+# on another computer: fetch, edit, publish again and say what changed
 domain-atlas pull my-project/shop
+domain-atlas publish shop -m "Refund: added the status Rejected"
 ```
 
 - Once you use a gallery, `build` reminds you whenever a change has not been published yet.
+- Every update needs `-m` with what changed. It is shown next to that version in the history. The first version does not need it.
 - If someone published a newer version in the meantime, `publish` stops instead of replacing it.
 - There is no login: anyone who can reach the machine can view and publish. Keep it in a private network. `publish` refuses public addresses.
 - For a public site, build the page and host the HTML file anywhere, as this repository does with GitHub Pages.
@@ -129,7 +131,7 @@ A running gallery is also an MCP server, at `/mcp`. Add it to any tool that supp
 | `check_diagram` | Try a change without saving it |
 | `save_diagram` | Save it as a new version and get the address of the web page |
 
-The agent sends only the lines it changes. A save based on an outdated version is refused, and older versions are kept. If the source files of a diagram live in a code repository, keep changing them there; the gallery is for reading, and for diagrams that have no repository.
+The agent sends only the lines it changes. Each save must say what changed. A save based on an outdated version is refused, and older versions are kept. If the source files of a diagram live in a code repository, keep changing them there; the gallery is for reading, and for diagrams that have no repository.
 
 ## Letting an AI agent write it
 

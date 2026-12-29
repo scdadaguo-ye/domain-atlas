@@ -65,11 +65,13 @@ domain-atlas serve ./atlas-data --host 0.0.0.0 --port 8090
 # 在项目里：地址只用写一次，之后记在你自己电脑上
 domain-atlas publish docs/domain-model --to http://192.168.1.20:8090
 
-# 换台电脑：取回来，改完再发布
+# 换台电脑：取回来，改完再发布，写明改了什么
 domain-atlas pull my-project/shop
+domain-atlas publish shop -m "退款：加了「已拒绝」状态"
 ```
 
 - 用上图库以后，改动还没推送时，`build` 会提醒你。
+- 每次更新都要用 `-m` 写明改了什么，会显示在历史版本里。第一次发布可以不写。
 - 别人在你之后更新过，`publish` 会停下来提醒，不会直接盖掉。
 - 没有登录：能连上这台机器的人都能看、能发布，所以要放在内网。`publish` 会拒绝公网地址。
 - 想公开展示，就 `build` 出 HTML，放到任何能放网页的地方；本仓库用的是 GitHub Pages。
@@ -90,7 +92,7 @@ domain-atlas pull my-project/shop
 | `check_diagram` | 试一下改动，不保存 |
 | `save_diagram` | 存成新版本，拿到网页地址 |
 
-AI 只需要传改动的那几行。基于旧版本的保存会被拦下，旧版本都留着。源文件在代码仓库里的图，还是在仓库里改；图库用来查，以及存放没有仓库的图。
+AI 只需要传改动的那几行，每次保存也要写明改了什么。基于旧版本的保存会被拦下，旧版本都留着。源文件在代码仓库里的图，还是在仓库里改；图库用来查，以及存放没有仓库的图。
 
 ## 和 Mermaid 有什么不同
 

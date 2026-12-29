@@ -231,15 +231,19 @@ test('图库：发布、取回、冲突、历史版本，且只连内网', async
   assert.equal(await reminded(copy), false);
   edit(copy, '已关闭后不能再改', '已关闭后不能再改<b>');
   assert.equal(await reminded(copy), true);
-  assert.match((await run('publish', copy)).out, /已发布版本 2/);
+  assert.match((await run('publish', copy)).out, /要写明这次改了什么/);
+  assert.match((await run('publish', copy, '-m', '  ')).out, /要写明这次改了什么/);
+  assert.match((await run('publish', copy, '-m', '订单：关闭后不能再改')).out, /已发布版本 2/);
+  assert.match((await run('publish', copy)).out, /没有变化，还是版本 2/); // 没改就不用写
   assert.equal(await reminded(copy), false);
   edit(mine, 'name: 订单', 'name: 订单中心');
   assert.match((await run('publish', mine)).out, /已经是版本 2/);
-  assert.match((await run('publish', mine, '--force')).out, /已发布版本 3/);
+  assert.match((await run('publish', mine, '--force', '-m', '改名')).out, /已发布版本 3/);
 
   const name = `${encodeURIComponent('商城')}/${encodeURIComponent('订单')}`, at = `/data/${name}`;
   const [diagram] = await index();
   assert.deepEqual([diagram.project, diagram.model, diagram.versions.map(v => v.version), diagram.versions[0].name], ['商城', 'mine', [3, 2, 1], '订单中心']);
+  assert.deepEqual(diagram.versions.map(v => v.note), ['改名', '订单：关闭后不能再改', '']);
   assert.ok(diagram.concepts.some(c => c.kind === 'box' && c.name === '订单行'));
   assert.ok(diagram.concepts.find(c => c.name === '订单').avoid.includes('购买单据')); // 图库里搜不用的叫法也要找得到
   assert.ok(diagram.versions[0].stats.some(s => s.label === '类' && s.value > 0));
@@ -320,7 +324,8 @@ test('MCP：新旧两种客户端都能查概念、改图，冲突和写错时�
   const field = edit('        商品: 商品编号\n', '        商品: 商品编号\n        单价: Money $& $1\n');
   assert.match((await call('check_diagram', { diagram: at.diagram, ...field })).text, /^订单：类 6/);
   assert.match((await call('save_diagram', { ...at, ...field })).text, /先用 read_diagram/); // 没说基于哪一版
-  assert.match((await call('save_diagram', { ...at, ...field, base: 1 })).text, /已保存为版本 2/);
+  assert.match((await call('save_diagram', { ...at, ...field, base: 1 })).text, /用 note 写明这次改了什么/);
+  assert.match((await call('save_diagram', { ...at, ...field, base: 1, note: '订单行加单价' })).text, /已保存为版本 2/);
   const changed = (await call('read_diagram', { diagram: at.diagram })).text;
   assert.ok(changed.includes('单价: Money $& $1') && changed.endsWith(layout)); // 替换内容原样写入，别的框没动
   assert.match((await call('read_diagram', { diagram: at.diagram, version: 1 })).text, /version 1/);
@@ -328,7 +333,7 @@ test('MCP：新旧两种客户端都能查概念、改图，冲突和写错时�
   for (const [args, why] of [
     [{ ...field, base: 1 }, /现在是版本 2/], [{ ...edit('fields:', 'x'), base: 2 }, /出现了 6 次/], [{ ...edit('', 'x'), base: 2 }, /出现了 0 次/],
     [{ ...edit('组合: [订单, 订单行]', '组合: [订单, 订单航]'), base: 2 }, /订单航.*是不是「订单行」/], [{ diagram: '../x', model, glossary }, /项目\/图/], [{ base: '2' }, /base: expected integer/], [{ nope: 1 }, /unknown argument "nope"/],
-  ]) { const r = await call('save_diagram', { ...at, ...args }); assert.deepEqual([r.bad, why.test(r.text)], [true, true], r.text); }
+  ]) { const r = await call('save_diagram', { ...at, note: 'x', ...args }); assert.deepEqual([r.bad, why.test(r.text)], [true, true], r.text); }
   assert.match((await call('search_concepts', {})).text, /版本 2，小王/); // 上面几次都没存进去
 });
 

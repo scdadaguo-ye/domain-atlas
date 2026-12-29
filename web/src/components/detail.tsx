@@ -59,11 +59,12 @@ export function Detail({ diagram, version }: { diagram: Diagram; version?: numbe
                   <a
                     href={href({ key, version: v === latest ? undefined : v.version })}
                     aria-current={v === shown || undefined}
-                    className="flex items-center gap-4 px-4 py-3 text-sm outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:bg-muted aria-[current]:bg-muted"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:bg-muted aria-[current]:bg-muted"
                   >
                     <span className="w-5 font-mono font-medium">{v.version}</span>
                     <span className="flex-1 text-muted-foreground tabular-nums">{dateOf(v.time)}</span>
                     <span className="text-muted-foreground">{v.author}</span>
+                    {v.note && <span className="w-full pl-9 leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{v.note}</span>}
                   </a>
                 </li>
               ))}

@@ -53,11 +53,12 @@ export function gallery(root, t, { web = fileURLToPath(new URL('../web/dist', im
     const last = newest(project, id);
     if (last && FILES.every(f => readFileSync(file(project, id, last.version, f), 'utf8') === files[f])) return { version: last.version, unchanged: true };
     if (last && !force && base !== last.version) throw new Refused(409, 'conflict', { version: last.version, author: last.author, time: last.time });
+    const text = key => String(info[key] ?? '').trim().slice(0, 2000);
+    if (last && !text('note')) throw new Refused(400, t('要写明这次改了什么：publish 后面加 -m "改了什么"。没有 -m 的是旧版工具，先升级：npm install -g ddd-atlas', 'say what changed: add -m "what changed" to publish. If -m is unknown, the tool is too old: npm install -g ddd-atlas'));
     const version = (last?.version ?? 0) + 1, dir = join(root, project, id), temp = join(dir, `.${randomUUID()}`);
     mkdirSync(temp, { recursive: true });
     for (const f of FILES) writeFileSync(join(temp, f), files[f]);
-    const text = key => String(info[key] ?? '').slice(0, 2000);
-    writeFileSync(join(temp, 'meta.json'), JSON.stringify({ name: text('name'), intro: text('intro'), summary: text('summary'), author: text('author'), time: new Date().toISOString() }));
+    writeFileSync(join(temp, 'meta.json'), JSON.stringify({ name: text('name'), intro: text('intro'), summary: text('summary'), author: text('author'), note: text('note'), time: new Date().toISOString() }));
     renameSync(temp, join(dir, String(version)));
     return { version };
   }
@@ -72,7 +73,7 @@ export function gallery(root, t, { web = fileURLToPath(new URL('../web/dist', im
   };
   const index = () => all().map(({ project, id, version }) => {
     const { model, concepts } = conceptsOf(project, id, version);
-    return { project, id, model, concepts, versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, time: m.time, stats: stats(m.summary) })) };
+    return { project, id, model, concepts, versions: versions(project, id).map(v => meta(project, id, v)).map(m => ({ version: m.version, name: m.name, intro: m.intro, author: m.author, note: m.note, time: m.time, stats: stats(m.summary) })) };
   });
 
   // ---------- MCP ----------

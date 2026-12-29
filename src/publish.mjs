@@ -59,7 +59,7 @@ function checkName(name, t) {
   return name;
 }
 
-export async function publish({ dir, id, info, files }, { to, as, force }, t) {
+export async function publish({ dir, id, info, files }, { to, as, force, message }, t) {
   const config = loadConfig(), origin = await address(to, config, t);
   const known = config.published?.[origin]?.[dir], project = as || known ? '' : projectOf(dir);
   if (!as && !known && !project) throw new InputError([t('这个目录不在 git 仓库里，请用 --as 项目/图 起个名字', 'this directory is not in a git repository; name it with --as project/diagram')]);
@@ -67,7 +67,7 @@ export async function publish({ dir, id, info, files }, { to, as, force }, t) {
   const author = git(dir, 'config', 'user.name') || userInfo().username;
   const { status, body } = await call(origin, name, t, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ base: known?.name === name ? known.version : undefined, force, info: { ...info, author }, files }),
+    body: JSON.stringify({ base: known?.name === name ? known.version : undefined, force, info: { ...info, author, note: message }, files }),
   });
   if (status === 409) throw new InputError([t(
     `图库里的 ${name} 已经是版本 ${body.version}（${body.author}，${body.time.slice(0, 10)}），你本地不是从它改来的。\n先取回来对比：domain-atlas pull ${name} -o <临时目录>\n合并好以后，加 --force 再发布（旧版本会保留）`,

@@ -198,16 +198,18 @@ export function diagramTools(store, t) {
     description: 'Save a new or changed diagram: checks it, draws it, stores it as a new version and returns the address of the web page. Older versions are kept. If the source files of this diagram live in a code repository, change them there instead, or make the same change in both places.',
     inputSchema: { type: 'object', required: ['diagram', 'author'], properties: { ...CONTENT,
       base: { type: 'integer', description: 'Version your change is based on, as reported by read_diagram. Required if the diagram already exists.' },
+      note: text('What changed and why, in one or two sentences a colleague understands, e.g. "Refund: added the status Rejected". Shown in the history. Required if the diagram already exists.'),
       author: text('Name of the person you are working for, shown in the history') } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    run({ base, author, ...args }) {
+    run({ base, author, note, ...args }) {
       const now = store.read(args.diagram);
       if (now && base !== now.version) throw new InputError([base === undefined ? t(`${args.diagram} 已经存在，现在是版本 ${now.version}。先用 read_diagram 读出来，再带上 base 保存`, `${args.diagram} already exists at version ${now.version}. Read it with read_diagram first, then save with "base"`)
         : t(`${args.diagram} 现在是版本 ${now.version}，你是基于版本 ${base} 改的，中间有人更新过。重新读一遍，把改动合进去再保存`, `${args.diagram} is at version ${now.version}, but your change is based on version ${base}. Someone updated it in between: read it again, merge, then save`)]);
+      if (now && !note?.trim()) throw new InputError([t('没有保存：用 note 写明这次改了什么，一两句话，会显示在历史版本里', 'Not saved: say what changed in "note", one or two sentences; it is shown in the history')]);
       const { p, files, text: report, bad } = draft(args);
       if (bad) throw new InputError([t(`没有保存，先改掉标 ✗ 的 ${bad} 处：`, `Not saved. Fix what is marked ✗ (${bad}):`), report]);
       const { info, files: all } = publication(p, files);
-      const done = store.save(args.diagram, { base, info: { ...info, author }, files: all });
+      const done = store.save(args.diagram, { base, info: { ...info, author, note }, files: all });
       return `${done.unchanged ? t(`没有变化，还是版本 ${done.version}`, `No changes, still version ${done.version}`) : t(`已保存为版本 ${done.version}`, `Saved as version ${done.version}`)}\n${store.url(args.diagram)}\n\n${report}`;
     },
   }];
